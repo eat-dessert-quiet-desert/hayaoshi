@@ -1,0 +1,33 @@
+# Laravel Go
+
+サーバーと画面の土台。2026-12 公開のベータで、エージェントの学習データに無い。**API は公式ドキュメントと `go doc` で確かめ、Laravel（PHP）の記憶から推測しない。**
+
+## 使っている版
+
+| もの                     | 版      | 真実源                         |
+| ------------------------ | ------- | ------------------------------ |
+| フレームワーク           | v0.2.0  | `go.mod` の `go.laravel.com`   |
+| 雛形（`laravel/go`）     | v0.2.0  | 取り込んだ時点の版             |
+| Go                       | 1.27 以上 | `go.mod` の `go` 行（足りなければ `GOTOOLCHAIN=auto` が取ってくる） |
+| 画面                     | Inertia v3・React 19・Tailwind v4・Vite Plus | `package.json` |
+
+雛形は `laravel new` を使わずに取り込んだ（npm → pnpm と SQLite への切り替えを最初に入れるため）。雛形のライセンスは `licenses/laravel-go-skeleton.md`。
+
+## 調べ方
+
+1. `.claude/skills/` の雛形の skill（`writing-laravel-go-apps` ほか8本）。触る分野の skill を先に読む
+2. 公式ドキュメント（`https://laravel.com/go/docs/0.x/<ページ>.md` で Markdown が読める）
+3. `go doc go.laravel.com/<パッケージ>`・`go doc go.laravel.com/<パッケージ>.<名前>`。ソースはモジュールのキャッシュ（`go env GOMODCACHE`）の下
+
+## 詰まった点
+
+- **パッケージマネージャー。** 雛形は npm。`pnpm import` で `package-lock.json` から `pnpm-lock.yaml` を作り、`vite` の上書き（Vite Plus の core）は `pnpm-workspace.yaml` の `overrides` に移した。
+- **DB。** 雛形の既定は PostgreSQL。`bootstrap/app.go` の `Drivers` を `sqlite.Driver` にし、`DATABASE_URL=sqlite:storage/database.sqlite` にした。
+- **テストの DB。** `laraveltest` は `DATABASE_URL` が無いと `RefreshDatabase` で落ちる。`tests/tests.go` で `sqlite::memory:` を渡している。
+- **SQLite の行ロック。** `LockForUpdate` は SQLite では何もしない。早押しの受付の並べ方を行ロックに頼らない（`architecture.md`）。
+- **WebSocket。** Reverb 互換のサーバーは別のプロセス（`go run . reverb:start`）。配信はキューを通るので、アプリ・キューのワーカー・WebSocket のサーバーの3つが要る。`.env` の `BROADCAST_CONNECTION=reverb` で有効になる（雛形の既定は `log`）。
+- **待受ポート。** アプリは `SERVER_HOST`・`SERVER_PORT`（既定 127.0.0.1:8000）、WebSocket は `REVERB_SERVER_HOST`・`REVERB_SERVER_PORT`（既定 0.0.0.0:8080）、画面が繋ぐ先は `REVERB_HOST`・`REVERB_PORT`。worktree ごとの割り当ては `worktree.md`。
+- **アプリの鍵。** `go run . key:generate` は `.env` の `APP_KEY` に直接書く（`--show` は値を画面に出すので使わない）。
+- **画面の資産。** Vite のビルド結果はバイナリに埋め込まれない。本番の形では `public/build/` を一緒に置く。
+- **マイグレーション。** Go の関数で書き、前にしか進めない（戻す関数を持たない）。直すときは新しいマイグレーションを足す。
+- **リスナーの登録。** `listeners.All` に足し忘れても何も言わずに動かない。足したら発火するテストを書く。

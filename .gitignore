@@ -1,0 +1,26 @@
+# ビルドの出力と依存（Laravel Go の雛形から）
+/app
+/node_modules/
+/.vite/
+/public/build/
+/public/hot
+/bootstrap/ssr/
+/storage/framework/air/
+/storage/framework/air-queue/
+
+# 手元の秘密のファイル（雛形の .env.example だけは追跡する）
+.env*
+!.env.example
+
+# 手元の SQLite（worktree ごとに作業場所の中にできる）
+/storage/*.sqlite
+/storage/*.sqlite-*
+
+# 個人のメモと使い捨てのスクリプト（コミットしない）
+/scratch/
+
+# エージェントの手元の設定と、タスクごとの worktree
+/.claude/settings.local.json
+/.claude/worktrees/
+# Playwright MCP のスナップショットと撮った画像
+/.playwright-mcp/
