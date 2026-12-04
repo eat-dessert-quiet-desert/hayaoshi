@@ -1,6 +1,5 @@
 import inertia from '@inertiajs/vite';
 import tailwindcss from '@tailwindcss/vite';
-import { wgslVitePlugin } from '@vgpu/wgsl/loader-vite';
 import react from '@vitejs/plugin-react';
 import laravel from 'laravel-vite-plugin';
 import { defineConfig, lazyPlugins } from 'vite-plus';
@@ -60,7 +59,6 @@ export default defineConfig({
         inertia(),
         react(),
         tailwindcss(),
-        wgslVitePlugin(),
         // 手元では、走らせるテストが1本でもあれば品質ゲートと同じ列に並ぶ（scripts/lib/heavy-lock.ts）。
         heavyLock(),
     ]),
