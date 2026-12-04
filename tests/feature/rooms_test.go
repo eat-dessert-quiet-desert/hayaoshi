@@ -36,7 +36,7 @@ func TestTheHostScreenShowsTheJoinCodeAndLink(t *testing.T) {
 	client := tests.New(t)
 	room, token := createRoom(t, client.Context())
 
-	res := client.Get("/host/" + token).AssertOK().AssertInertia("Host/Lobby").
+	res := client.Get("/host/"+token).AssertOK().AssertInertia("Host/Lobby").
 		AssertProp("joinCode", room.JoinCode)
 
 	if !regexp.MustCompile(`^[0-9]{6}$`).MatchString(room.JoinCode) {
@@ -80,7 +80,7 @@ func TestTheHostLinkIsNotStoredOrShown(t *testing.T) {
 	room, token := createRoom(t, client.Context())
 
 	client.AssertDatabaseMissing("rooms", db.Values{"host_token_hash": token})
-	client.Get("/host/"+token).AssertOK().AssertDontSee(room.HostTokenHash)
+	client.Get("/host/" + token).AssertOK().AssertDontSee(room.HostTokenHash)
 }
 
 func createRoom(t *testing.T, ctx context.Context) (models.Room, string) {
