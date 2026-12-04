@@ -47,11 +47,16 @@ export default defineConfig({
         ignorePatterns: ['**/*.md', 'resources/views/**', 'scratch/**', '.claude/worktrees/**', '.playwright-mcp/**'],
     },
     plugins: lazyPlugins(() => [
-        laravel({
-            input: ['resources/css/app.css', 'resources/js/app.tsx'],
-            refresh: false,
-            detectTls: false,
-        }),
+        // laravel-vite-plugin は CI で dev サーバーを起こすと止める。vitest も dev サーバーを起こすが、道具のテストには要らないので外す。
+        ...(process.env.VITEST
+            ? []
+            : [
+                  laravel({
+                      input: ['resources/css/app.css', 'resources/js/app.tsx'],
+                      refresh: false,
+                      detectTls: false,
+                  }),
+              ]),
         inertia(),
         react(),
         tailwindcss(),
