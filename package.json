@@ -1,0 +1,63 @@
+{
+    "name": "hayaoshi",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "concurrently --kill-others --names server,queue,vite --prefix-colors blue,green,magenta \"pnpm run dev:server\" \"pnpm run dev:queue\" \"pnpm run dev:vite\"",
+        "dev:server": "go run github.com/air-verse/air@v1.67.4",
+        "dev:queue": "go run github.com/air-verse/air@v1.67.4 -tmp_dir storage/framework/air-queue -build.args_bin queue:work",
+        "dev:vite": "vp dev",
+        "build": "bash scripts/with-lock.sh vp build",
+        "build:ssr": "vp build && vp build --ssr",
+        "ssr": "node bootstrap/ssr/app.js",
+        "types:check": "bash scripts/with-lock.sh tsc --noEmit",
+        "check": "bash scripts/with-lock.sh vp check --continue-on-error",
+        "check:fix": "vp check --fix",
+        "test": "vp test run",
+        "test:shell": "VITEST_SHELL=1 vp test run --project shell",
+        "test:go": "bash scripts/with-lock.sh go test ./...",
+        "go:vet": "bash scripts/with-lock.sh go vet ./...",
+        "go:fmt": "bash scripts/gofmt-check.sh",
+        "gate": "bash scripts/gate.sh",
+        "env:init": "bash scripts/worktree/env-init.sh",
+        "wt:new": "bash scripts/worktree/create.sh",
+        "wt:setup": "bash scripts/worktree/setup.sh",
+        "wt:rm": "bash scripts/worktree/remove.sh",
+        "wt:prune": "bash scripts/worktree/prune.sh",
+        "prepare": "husky"
+    },
+    "dependencies": {
+        "@inertiajs/react": "^3.8.0",
+        "@inertiajs/vite": "^3.8.0",
+        "@tailwindcss/vite": "^4.3.3",
+        "@types/react": "^19.3.0",
+        "@types/react-dom": "^19.3.0",
+        "@vitejs/plugin-react": "^6.1.1",
+        "react": "^19.3.0",
+        "react-dom": "^19.3.0",
+        "tailwindcss": "^4.3.3",
+        "typescript": "^5.9.3",
+        "vgpu": "^0.6.0",
+        "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001"
+    },
+    "devDependencies": {
+        "@types/node": "^24.0.0",
+        "@vgpu/wgsl": "^0.6.0",
+        "concurrently": "^10.0.6",
+        "husky": "9.1.7",
+        "laravel-vite-plugin": "^3.2.0",
+        "unbash": "6.0.5",
+        "vite-plus": "1.8.0"
+    },
+    "devEngines": {
+        "runtime": {
+            "name": "node",
+            "version": "24",
+            "onFail": "download"
+        }
+    },
+    "engines": {
+        "node": ">=24 <25"
+    },
+    "packageManager": "pnpm@10.33.2"
+}
