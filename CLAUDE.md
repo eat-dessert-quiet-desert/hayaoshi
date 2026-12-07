@@ -40,7 +40,7 @@ hayaoshi は、集まりで各自のスマホを早押しボタンにするサ�
 ## ブランチと PR
 
 - GitHub Flow。ブランチは `main` から `<種類>/<番号>-<名前>`（種類は `feat`・`fix`・`chore`・`docs`・`refactor`・`test`）で切り、PR で `main` へ squash で入れる。
-- PR は skill `pr` で出す。push すると pre-push のフックが品質ゲート（`pnpm gate`）を回す。
+- リポジトリを変更したら、PR 作成の指示を待たずにコミットし、skill `pr` で PR を出して CI の通過まで確かめる。
 - マージは人が押す。エージェントは PR の URL を渡して止まる（フックが止める）。
 - コミットメッセージ・PR・issue は日本語で書く。
 
