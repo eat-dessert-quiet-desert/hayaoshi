@@ -6,7 +6,7 @@
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 import { readSource, REPO_ROOT } from './sources.ts';
 
 /** tsconfig.json（コメント付き）を JSON として読む。 */

@@ -4,7 +4,7 @@
  * - env は `childEnv()` を通す（エージェントのセッションや git のフックの env を子へ漏らさない）
  * - 同期で起こすなら `timeout` を付ける（`execFileSync` / `spawnSync` の間は vitest の testTimeout が効かない）
  */
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 import { describe, expect, it } from 'vite-plus/test';
 import { lineOf, sourceTexts } from '../testing/sources.ts';
 
