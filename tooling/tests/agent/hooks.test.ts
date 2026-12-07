@@ -48,6 +48,9 @@ const MUST_DENY: readonly Case[] = [
     { input: 'gh api -X PUT repos/o/r/pulls/12/merge' },
     { input: "gh api graphql -f query='mutation { mergePullRequest(input: {}) { clientMutationId } }'" },
     { input: 'gh api -X POST repos/o/r/merges -f base=main -f head=x' },
+    { input: 'gh pr merge 12 --auto --squash' },
+    { input: "gh api graphql -f query='mutation { enqueuePullRequest(input: {}) { clientMutationId } }'" },
+    { input: "gh api graphql -f query='mutation { enablePullRequestAutoMerge(input: {}) { clientMutationId } }'" },
     { input: 'pnpm gate && gh pr merge 12' },
     { input: 'echo $(gh pr merge 12)' },
     { input: "bash -c 'gh pr merge 12'" },
@@ -105,6 +108,11 @@ const MUST_ALLOW: readonly Case[] = [
     { input: 'gh pr create --title "x" --body "a; gh pr merge 1"' },
     { input: 'git commit -m "gh pr merge を止める"' },
     { input: 'grep -rn "gh pr merge" .claude' },
+    { input: 'grep -rn "enqueuePullRequest" .claude' },
+    // merge queue を読むだけのもの
+    {
+        input: 'gh api graphql -f query=\'{ repository(owner: "o", name: "r") { mergeQueue { entries(first: 5) { totalCount } } } }\'',
+    },
     { input: "cat <<'EOF' > scratch/body.md\ngh pr merge 1\ngit stash\nEOF" },
     { input: 'gh pr create --body "Read(.env) を塞ぐ"' },
     { input: 'grep -n "pkill" docs/agents.md' },
