@@ -11,7 +11,7 @@
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 import { CHILD_TIMEOUT_MS, childEnv } from './child-env.ts';
 
 /** リポジトリの頂点（末尾 `/` 付き）。このファイルを `tooling/testing/` に置く前提の `../../`。 */
