@@ -16,7 +16,7 @@
 /storage/*.sqlite
 /storage/*.sqlite-*
 
-# 個人のメモと使い捨てのスクリプト（コミットしない）
+# 作業ログと使い捨てのスクリプト
 /scratch/
 
 # エージェントの手元の設定と、タスクごとの worktree
