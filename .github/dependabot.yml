@@ -1,24 +1,32 @@
 # Dependabot の version updates。security updates はリポジトリの設定で別に有効にしてある。
 # PR はすべて main 向けに届き、CI の quality-gate を通ったものだけがマージできる。
+#
+# npm と gomod は、エコシステムごとに major・minor・patch を週1本の PR にまとめる。
+# 同じエコシステムの PR はどれも同じ lockfile を書き換えるので、分けると1本マージするたびに残りが衝突するため。
+# groups は version updates にだけ効く（applies-to の既定）。security updates はこれまでどおり依存ごとの PR で届く。
+#
+# まとめた PR が落ちたら、CI のログと PR 本文の依存の一覧から原因の依存を絞り、次のどちらかで外す。
+# - すぐ追えない major: その PR に `@dependabot ignore <依存名> major version` とコメントする（PR は閉じ、残りで作り直される）。
+#   この ignore は設定ファイルに残らない。確かめるのは `@dependabot show <依存名> ignore conditions`、戻すのは `@dependabot unignore <依存名>`。
+# - 続けて追いたいが壊れやすい依存: そのグループの exclude-patterns に足し、依存ごとの別の PR にする。
 version: 2
 updates:
-    # npm の依存は週1回。minor と patch は1本の PR にまとめ、major は依存ごとに別の PR にする（壊れたときに原因を絞るため）。
     - package-ecosystem: npm
       directory: /
       schedule:
           interval: weekly
       groups:
-          minor-and-patch:
-              update-types: [minor, patch]
+          npm:
+              update-types: [major, minor, patch]
 
-    # Go のモジュールも週1回。Laravel Go はベータで minor でも壊れうるので、go.laravel.com だけは別の PR にする。
+    # Laravel Go はベータで minor でも壊れうるので、go.laravel.com だけはグループから外して別の PR にする。
     - package-ecosystem: gomod
       directory: /
       schedule:
           interval: weekly
       groups:
-          minor-and-patch:
-              update-types: [minor, patch]
+          gomod:
+              update-types: [major, minor, patch]
               exclude-patterns: ['go.laravel.com']
 
     # actions は commit SHA で固定しているので、知らせてもらわないと古いまま残る。
