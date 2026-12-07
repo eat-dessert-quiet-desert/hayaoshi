@@ -34,7 +34,7 @@ git diff origin/main...HEAD -U0 -- '*.ts' '*.tsx' | grep -E '^\+(export )?(async
 
 ## 4. ゲートを回してから push する
 
-最新の `main` と食い違っていれば、先に `git rebase origin/main` する。未コミットの変更を残さない。
+`main` と競合していれば、先に `git rebase origin/main` する（競合が無ければ追従は要らない。merge queue が最新の `main` と合わせて CI にかける）。未コミットの変更を残さない。
 
 ```bash
 pnpm gate
@@ -81,8 +81,8 @@ gh issue comment <番号> --body-file <一時ファイル>
 
 ## 8. ここで止まる
 
-マージはしない（フックと settings の deny で塞いである）。
-「**ここで止まります。<PR の URL> のレビューとマージ（Squash and merge）をお願いします。**」と書いて終える。
+マージも merge queue へ入れることもしない（フックと settings の deny で塞いである）。
+「**ここで止まります。<PR の URL> のレビューと、merge queue への投入（Merge when ready）をお願いします。**」と書いて終える。
 
 マージされた worktree とブランチは、本体のクローンでの `git pull` の後と、次の `EnterWorktree` の前に自動で片づく（`pnpm wt:prune`）。
 自分で片づけるなら `pnpm wt:rm <名前>`。未コミットの変更やプロセスが残っていて消せなければ、理由を書いて残す。

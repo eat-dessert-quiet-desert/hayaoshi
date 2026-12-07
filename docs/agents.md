@@ -11,7 +11,7 @@ Claude Code と Codex の両方で、同じ指示・skill・歯止めが効く�
 
 | 止めるもの                                                                            | 理由                                                  | 置き場                                     |
 | ------------------------------------------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------ |
-| PR のマージ（`gh pr merge`・`gh api` のマージ系）と `main` への push                  | 入れてよいかの判断はエージェントから見えない          | settings の deny・`checks/merge.ts`        |
+| PR のマージ（`gh pr merge`・`gh api` のマージ系・merge queue へ入れる操作）と `main` への push | 入れてよいかの判断はエージェントから見えない          | settings の deny・`checks/merge.ts`        |
 | `.env*` の読み書き（雛形の `.env.example` は通す）                                    | 秘密の値をエージェントの文脈に入れない                | settings の deny・`checks/secret-files.ts` |
 | `git stash`・`git config` の書き込み・本体のクローンでのブランチ切り替え              | 全 worktree で共有している                            | `checks/shared-git.ts`                     |
 | 名前一致の `pkill` / `killall`（自分の worktree に絞れていないもの）                  | 別の worktree や人の dev サーバーまで落とす           | `checks/local-cleanup.ts`                  |
@@ -48,5 +48,5 @@ Claude Code と Codex の両方で、同じ指示・skill・歯止めが効く�
 ## 人がやること
 
 - Codex で、このリポジトリの hook を信頼する（Codex の `/hooks`）。`.codex/hooks.json` を変えない限り1回でよい。
-- PR のレビューとマージ（いまは人が Squash and merge を押す）。
+- PR のレビューとマージ（人が Merge when ready を押して merge queue に入れる）。
 - GitHub 側の設定の変更（`docs/github-settings.md`）。
