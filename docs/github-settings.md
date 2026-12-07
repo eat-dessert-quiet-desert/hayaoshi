@@ -45,7 +45,7 @@ public リポジトリで無料のものは全部入れている。
 | -------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | Dependabot alerts                | 有効                                                                                                     |
 | Dependabot security updates      | 有効（PR は `main` 向け）                                                                                |
-| Dependabot version updates       | Go のモジュールと npm は週1回（minor と patch は1本にまとめ、major は依存ごと。ベータの `go.laravel.com` は minor・patch も別）、actions は月1回。`.github/dependabot.yml` |
+| Dependabot version updates       | Go のモジュールと npm は週1回（エコシステムごとに major・minor・patch を1本にまとめる。ベータの `go.laravel.com` だけ別。security updates は依存ごと）、actions は月1回。`.github/dependabot.yml` |
 | Code scanning（CodeQL）          | 既定の設定（default setup）                                                                              |
 | Secret scanning・push protection | 有効                                                                                                     |
 | 脆弱性の非公開報告               | 有効                                                                                                     |
