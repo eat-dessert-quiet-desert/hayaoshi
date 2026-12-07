@@ -40,14 +40,14 @@ hayaoshi は、集まりで各自のスマホを早押しボタンにするサ�
 ## ブランチと PR
 
 - GitHub Flow。ブランチは `main` から `<種類>/<番号>-<名前>`（種類は `feat`・`fix`・`chore`・`docs`・`refactor`・`test`）で切り、PR で `main` へ squash で入れる。
-- リポジトリを変更したら、PR 作成の指示を待たずにコミットし、skill `pr` で PR を出して CI の通過まで確かめる。
+- リポジトリを変更したら、PR 作成の指示を待たずにコミットし、skill `pr` で PR を出して CI の通過まで確かめる。push の前の `pnpm gate` は任意（必須の検査は CI の `quality-gate`）。
 - マージは人が押す。エージェントは PR の URL を渡して止まる（フックが止める）。
 - コミットメッセージ・PR・issue は日本語で書く。
 
 ## 開発時の注意
 
 - API キー・トークン・パスワードをコミットしない。秘密のファイル（`.env*`）は読まず、値の例は `.env.example` にダミーで書く。
-- 確かめるのは `pnpm gate`。1工程だけなら `pnpm test:go`・`pnpm check` など（`docs/testing.md`）。
+- 手元で全工程を確かめるなら `pnpm gate`、1工程だけなら `pnpm test:go`・`pnpm check` など（`docs/testing.md`）。
 - `git stash`・`git config` の書き込み・名前一致の `pkill`・Docker のコンテナやボリュームを名前で止める／消す操作は使わない（全 worktree に効く）。片づけるのは自分の worktree の分だけ（中で `docker compose down`）。
 - 画面をブラウザで確かめるときは headless で開き、見終えたら閉じる。スクショ（画像）をコミットしない。
 
