@@ -24,7 +24,7 @@ go run . migrate       # storage/database.sqlite を作る
 pnpm dev               # アプリ・キュー・Vite（http://localhost:8000）
 ```
 
-確かめるのは `pnpm gate`（型・lint・ビルド・テスト・`go vet`・`gofmt` を CI と同じ順で回す）。
+手元で全工程を確かめるなら `pnpm gate`（型・lint・ビルド・テスト・`go vet`・`gofmt` を CI と同じ順で回す。任意で、PR では CI が必ず回す）。
 
 ## 開発の決まり
 

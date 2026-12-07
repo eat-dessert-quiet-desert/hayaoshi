@@ -1,10 +1,11 @@
 /**
- * 品質ゲートの入口が1本で、CI・push の前・手で叩くときが同じ工程を回すことを固定する（docs/testing.md）。
+ * 品質ゲートの入口が1本で、CI と手で叩くとき（`pnpm gate`）が同じ工程を回し、git のフックからは回さないことを固定する
+ * （docs/testing.md）。
  */
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vite-plus/test';
-import { readSource, REPO_ROOT } from '../testing/sources.ts';
+import { readSource, REPO_ROOT, trackedTextFiles } from '../testing/sources.ts';
 
 /** ゲートが回す工程。CI と手元で同じ。足すときは scripts/gate.sh とここを一緒に直す。 */
 const STEPS = ['types:check', 'check', 'build', 'test', 'test:shell', 'lockfile', 'go:fmt', 'go:vet', 'test:go'];
@@ -14,6 +15,9 @@ const commandLines = (rel: string) =>
         .split('\n')
         .map((l) => l.trim())
         .filter((l) => l !== '' && !l.startsWith('#'));
+
+/** フックの1行が品質ゲートを起こすか。 */
+const callsGate = (line: string) => /\bgate\.sh\b|\bpnpm (run )?gate\b/.test(line);
 
 describe('品質ゲートの入口', () => {
     const gate = readSource('scripts/gate.sh');
@@ -33,22 +37,30 @@ describe('品質ゲートの入口', () => {
         expect(check).toBeLessThan(gate.search(/^\s*step /m));
     });
 
-    it('手元では、最初の工程より前にマシン全体の列に並び、通過したら記録する（docs/worktree.md）', () => {
+    it('手元では、最初の工程より前にマシン全体の列に並ぶ（docs/worktree.md）', () => {
         const lock = gate.indexOf('single_run_lock "$SINGLE_RUN_HEAVY"');
         const trap = gate.search(/^trap 'stop_lanes/m);
         expect(lock).toBeGreaterThan(-1);
         // レーンの trap より前に取る（取った後の INT / TERM は stop_lanes が抜け、抜けるときにロックが外れる）。
         expect(lock).toBeLessThan(trap);
-        expect(gate.indexOf('gate_pass_covers')).toBeLessThan(lock);
-        expect(gate.indexOf('gate_pass_record')).toBeGreaterThan(gate.search(/^\s*step /m));
     });
 
-    it('push の前のフックは gate.sh を呼ぶ1行だけで、commit の前のフックは置かない', () => {
-        expect(commandLines('.husky/pre-push')).toEqual(['bash scripts/gate.sh --hook "$@"']);
+    it('push と commit の前のフックは置かず、どの git のフックもゲートを回さない', () => {
+        expect(
+            existsSync(join(REPO_ROOT, '.husky/pre-push')),
+            'push の前にゲートを回さない。必須の検査は CI の quality-gate が持つ（docs/testing.md）',
+        ).toBe(false);
         expect(
             existsSync(join(REPO_ROOT, '.husky/pre-commit')),
             'commit のたびに整形を走らせない（docs/testing.md）',
         ).toBe(false);
+        // 空振りしていない: 見本に当てて、検査関数が陽性と陰性を分けることを先に確かめる。
+        expect(['bash scripts/gate.sh --hook "$@"', 'pnpm gate', 'pnpm run gate'].every(callsGate)).toBe(true);
+        expect(['bash scripts/worktree/prune.sh', 'pnpm gateway'].some(callsGate)).toBe(false);
+        const hooks = trackedTextFiles().filter((f) => f.rel.startsWith('.husky/'));
+        expect(hooks.length, '.husky/ のフックを1件も拾えていない（走査が素通りしていないか）').toBeGreaterThan(0);
+        const callers = hooks.filter(({ rel }) => commandLines(rel).some(callsGate)).map(({ rel }) => rel);
+        expect(callers, 'git のフックから品質ゲートを呼ばない（手元では `pnpm gate` を任意に叩く）').toEqual([]);
     });
 
     it('pnpm gate と CI も同じ gate.sh を回す', () => {

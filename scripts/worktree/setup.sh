@@ -5,7 +5,7 @@
 #   1. `pnpm install --frozen-lockfile`（重い工程の列に並ぶ。husky の prepare が .husky/_ を作る）
 #   2. `go mod download`（Go のモジュールはマシンで1つのキャッシュを共有する）
 #   3. `.env` を用意し、待受ポートをこの worktree の分にする（env-init.sh）
-#   4. git がこの worktree で push 前のフックを見つけられるかを確かめる
+#   4. git がこの worktree で husky のフック（pull 後の post-merge）を見つけられるかを確かめる
 #
 # 手元の SQLite は作業場所の中（storage/database.sqlite）に `go run . migrate` で作るので、ここでは何もしない。
 #
@@ -39,8 +39,8 @@ say "go mod download"
 bash "$HERE/env-init.sh" "$DIR" >&2
 
 hooks=$(git -C "$DIR" rev-parse --path-format=absolute --git-path hooks)
-if [ ! -x "$hooks/pre-push" ]; then
-  say "push 前のフックが ${hooks}/pre-push に無い（husky の prepare が走っていない）。中で \`pnpm install\` をやり直す"
+if [ ! -x "$hooks/post-merge" ]; then
+  say "git のフックが ${hooks}/post-merge に無い（husky の prepare が走っていない）。中で \`pnpm install\` をやり直す"
   exit 1
 fi
 
