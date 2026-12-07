@@ -4,7 +4,8 @@
  * 一度コミットした鍵は履歴に残る。public なリポジトリなので、push した時点で誰でも読める。
  * GitHub の push protection もあるが、push の前のゲート（`pnpm test`）で落として手元で直せるようにする。
  *
- * 見るのは形の決まった鍵（サービスの接頭辞を持つもの）・秘密鍵のブロック・接続文字列に埋まったパスワードだけ。
+ * 見るのは形の決まった鍵（サービスの接頭辞を持つもの）・秘密鍵のブロック・接続文字列に埋まったパスワードと、
+ * アカウント ID を入れる名前に続く値だけ。アカウント ID はそれだけでは操作できないが、どのアカウントで動かしているかを特定できる。
  * 乱雑さで広く拾うとハッシュや lockfile で誤検知し、「落ちたら除外を足す」運用になって検知が死ぬ。
  * 新しい外部サービスを使い始めたら、その接頭辞を `SECRET_PATTERNS` に足す。
  */
@@ -26,6 +27,11 @@ const SECRET_PATTERNS: readonly { name: string; re: RegExp; requireDigit?: true 
     { name: 'Slack のトークン', re: /\bxox[abprs]-[A-Za-z0-9-]{12,}/ },
     { name: 'Google の API キー', re: /\bAIza[0-9A-Za-z_-]{35}\b/ },
     { name: '秘密鍵のブロック', re: /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----/ },
+    // 32桁の16進はハッシュにも多いので、同じ行でアカウント ID を入れる名前に続くもの（区切りは `=` `:` 引用符・空白）だけを拾う。
+    {
+        name: 'アカウント ID',
+        re: /(?:CLOUDFLARE_ACCOUNT_ID|account_id|accountId)[ \t"'`:=]{0,8}[0-9a-fA-F]{32}(?![0-9A-Za-z])/,
+    },
 ];
 
 /** 接続文字列のパスワード部。12文字以上で英字と数字が混ざるもの（生成された実物）だけを拾う。 */
@@ -67,6 +73,10 @@ describe('鍵らしき文字列をコミットしない', () => {
             'AIza' + 'g4'.repeat(17) + 'h',
             '-----BEGIN RSA ' + 'PRIVATE KEY-----',
             'postgres://owner:Ab12Cd34Ef56' + '@db.example.com/app',
+            'CLOUDFLARE_ACCOUNT_ID=' + 'a1'.repeat(16),
+            'account_id = "' + 'b2'.repeat(16) + '"',
+            '"accountId": "' + 'C3'.repeat(16) + '"',
+            "const accountId = '" + 'd4'.repeat(16) + "'",
         ]) {
             expect(one(sample), sample.slice(0, 12)).toHaveLength(1);
         }
@@ -75,6 +85,11 @@ describe('鍵らしき文字列をコミットしない', () => {
             'const SECRET = "sk-fixture-must-never-be-printed"',
             'postgres://postgres:postgres@localhost:5432/app',
             'postgres://u:${DATABASE_PASSWORD}@db.example.com/app',
+            'integrity: ' + 'e5'.repeat(16),
+            'account_id = "${CLOUDFLARE_ACCOUNT_ID}"',
+            'CLOUDFLARE_ACCOUNT_ID=xxx',
+            'account_id = "' + 'f6'.repeat(20) + '"',
+            'account_id\n' + 'a7'.repeat(16),
         ]) {
             expect(one(allowed), allowed).toEqual([]);
         }
@@ -83,7 +98,7 @@ describe('鍵らしき文字列をコミットしない', () => {
     it('コード・設定・ドキュメントに鍵が無い', () => {
         expect(
             secretOffenders(files),
-            '鍵らしき文字列がコミット対象に入っている。値は Cloudflare の secret に置き、コミットしてしまったら鍵を発行し直す（履歴からは消せない）',
+            '鍵かアカウント ID らしき文字列がコミット対象に入っている。鍵は Cloudflare の secret、アカウントの値は手元の `.env`（雛形の `.env.example` はダミー）に置く。鍵をコミットしてしまったら発行し直す（履歴からは消せない）',
         ).toEqual([]);
     });
 });
