@@ -48,6 +48,11 @@ describe('品質ゲートの入口', () => {
         expect(check).toBeLessThan(gate.search(/^\s*step /m));
     });
 
+    it('Docker で画面をビルドする Node のメジャー版が .nvmrc と一致する', () => {
+        const major = readSource('Dockerfile').match(/^FROM node:(\d+)\b.* AS assets$/m)?.[1];
+        expect(major).toBe(readSource('.nvmrc').trim());
+    });
+
     it('手元では、最初の工程より前にマシン全体の列に並ぶ（docs/worktree.md）', () => {
         const lock = gate.indexOf('single_run_lock "$SINGLE_RUN_HEAVY"');
         const trap = gate.search(/^trap 'stop_lanes/m);
