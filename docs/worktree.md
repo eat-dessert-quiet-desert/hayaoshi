@@ -52,6 +52,8 @@ Laravel Go のアプリと WebSocket（Reverb 互換）は、`.env` の決まっ
 
 - **手元の SQLite。** `DATABASE_URL=sqlite:storage/database.sqlite` は作業場所からの相対パスなので、worktree ごとに最初から分かれ、worktree を消せば一緒に消える。中で `go run . migrate` を流して作る。絶対パスに向けない（向けると全 worktree が同じ DB を壊し合う）
 
+- **Docker のコンテナとボリューム。** compose のプロジェクト名は作業場所のディレクトリ名なので worktree ごとに分かれるが、worktree を消しても Docker の側には残る。動かしたら、消す前に中で `docker compose down -v` を流す
+
 ## 片づけ
 
 `pnpm wt:rm` は、中で動いているプロセス（cwd がその中）があれば何も消さずに PID を出す。dev サーバーも止めない（名前一致で止めると、別の worktree や人が見ている画面まで落とす）。
