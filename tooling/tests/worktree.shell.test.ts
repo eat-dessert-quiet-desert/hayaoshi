@@ -7,7 +7,7 @@
  * `gh` は PR の一覧を返すだけの偽物を PATH に差し込む。
  * ロックの置き場（TMPDIR）も一時ディレクトリにして、手元で走っている本物のゲートと取り合わない。
  */
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { execFile, execFileSync, spawn, spawnSync } from 'node:child_process';
 import {
     chmodSync,
     existsSync,
@@ -116,19 +116,20 @@ function addWorktree(main: string, branch: string, dir: string) {
     return path;
 }
 
+const shellEnv = {
+    PATH: `${BIN}:${process.env['PATH'] ?? ''}`,
+    TMPDIR: LOCKS,
+    SINGLE_RUN_HELD: '',
+    WT_GH: join(BIN, 'gh'),
+    GH_JSON: join(BASE, 'none.json'),
+};
+
 function sh(cwd: string, args: string[], opts: { input?: string; env?: Record<string, string> } = {}) {
     const r = spawnSync('bash', args, {
         cwd,
         input: opts.input ?? '',
         encoding: 'utf8',
-        env: childEnv({
-            PATH: `${BIN}:${process.env['PATH'] ?? ''}`,
-            TMPDIR: LOCKS,
-            SINGLE_RUN_HELD: '',
-            WT_GH: join(BIN, 'gh'),
-            GH_JSON: join(BASE, 'none.json'),
-            ...opts.env,
-        }),
+        env: childEnv({ ...shellEnv, ...opts.env }),
         timeout: CHILD_TIMEOUT_MS,
     });
     return { status: r.status, stdout: r.stdout, stderr: r.stderr };
@@ -138,19 +139,26 @@ const wt = (script: string, cwd: string, args: string[] = [], opts: Parameters<t
 const lib = (cwd: string, fn: string, ...args: string[]) =>
     sh(cwd, ['-c', `. "$0"; ${fn} "$@"`, join(SCRIPTS, 'lib.sh'), ...args]).stdout.trim();
 
-function initPair(main: string, a: string, b: string, env: Record<string, string>) {
-    return sh(
-        main,
-        [
-            '-c',
-            'bash "$1" "$2" & first=$!; bash "$1" "$3" & second=$!; wait "$first" && wait "$second"',
-            'sh',
-            join(SCRIPTS, 'env-init.sh'),
-            a,
-            b,
-        ],
-        { env },
+async function initPair(main: string, roots: [string, string], env: Record<string, string>) {
+    const results = await Promise.all(
+        roots.map(
+            (root) =>
+                new Promise<{ error: Error | null; output: string }>((resolve) => {
+                    execFile(
+                        'bash',
+                        [join(SCRIPTS, 'env-init.sh'), root],
+                        {
+                            cwd: main,
+                            env: childEnv({ ...shellEnv, ...env }),
+                            timeout: 15_000,
+                        },
+                        (error, stdout, stderr) => resolve({ error, output: stdout + stderr }),
+                    );
+                }),
+        ),
     );
+    for (const { error, output } of results) expect(error, output).toBeNull();
+    return results.map(({ output }) => output).join('');
 }
 
 writeFileSync(join(BASE, 'none.json'), JSON.stringify({ data: { repository: {} } }));
@@ -249,7 +257,7 @@ describe('作る（create.sh・setup.sh）', { timeout: 15_000 }, () => {
         expect(port(second)).not.toBe(port(first));
     });
 
-    it('同時に初期化した worktree はアプリと WebSocket の別の組を予約する', () => {
+    it('同時に初期化した worktree はアプリと WebSocket の別の組を予約する', async () => {
         const { main, dir } = repo();
         const a = addWorktree(main, 'chore/16-a', '16-a');
         const b = addWorktree(main, 'chore/17-b', '17-b');
@@ -257,9 +265,8 @@ describe('作る（create.sh・setup.sh）', { timeout: 15_000 }, () => {
         const bin = join(dir, 'slow-bin');
         mkdirSync(bin);
         writeFileSync(join(bin, 'lsof'), '#!/bin/sh\nsleep 0.2\nexit 1\n', { mode: 0o755 });
-        const r = initPair(main, a, b, { PATH: `${bin}:${BIN}:${process.env['PATH'] ?? ''}` });
-        expect(r.status, r.stderr).toBe(0);
-        expect(r.stdout + r.stderr).not.toContain(SECRET);
+        const output = await initPair(main, [a, b], { PATH: `${bin}:${shellEnv.PATH}` });
+        expect(output).not.toContain(SECRET);
         const [one, two] = [a, b].map((path) => {
             const env = readFileSync(join(path, '.env'), 'utf8');
             const app = Number(/^SERVER_PORT=(\d+)$/m.exec(env)?.[1]);
@@ -267,7 +274,7 @@ describe('作る（create.sh・setup.sh）', { timeout: 15_000 }, () => {
             return app;
         });
         expect(one).not.toBe(two);
-    });
+    }, 20_000);
 
     it.each(['awk', 'mv'])('%s が失敗したら元の設定と権限を保ち、次の worktree が予約できる', (command) => {
         const { main, dir } = repo();
@@ -316,17 +323,20 @@ describe('作る（create.sh・setup.sh）', { timeout: 15_000 }, () => {
         expect(readFileSync(target, 'utf8')).toBe(before);
     });
 
-    it.each(['main', 'worktree'])('同じ %s に同時に初期化が入っても APP_KEY は1回だけ作る', (kind) => {
-        const { main, dir } = repo();
-        const root = kind === 'main' ? main : addWorktree(main, 'chore/16-a', '16-a');
-        writeFileSync(join(root, '.env'), EXAMPLE);
-        const calls = join(dir, 'calls');
-        const r = initPair(main, root, root, { KEY_CALLS: calls });
-        expect(r.status, r.stderr).toBe(0);
-        expect(readFileSync(calls, 'utf8')).toBe('called\n');
-        expect(readFileSync(join(root, '.env'), 'utf8')).toContain('APP_KEY=generated-by-fake-go');
-        expect(r.stdout + r.stderr).not.toContain('generated-by-fake-go');
-    });
+    it.each(['main', 'worktree'])(
+        '同じ %s に同時に初期化が入っても APP_KEY は1回だけ作る',
+        async (kind) => {
+            const { main, dir } = repo();
+            const root = kind === 'main' ? main : addWorktree(main, 'chore/16-a', '16-a');
+            writeFileSync(join(root, '.env'), EXAMPLE);
+            const calls = join(dir, 'calls');
+            const output = await initPair(main, [root, root], { KEY_CALLS: calls });
+            expect(readFileSync(calls, 'utf8')).toBe('called\n');
+            expect(readFileSync(join(root, '.env'), 'utf8')).toContain('APP_KEY=generated-by-fake-go');
+            expect(output).not.toContain('generated-by-fake-go');
+        },
+        20_000,
+    );
 
     it('APP_KEY の生成に失敗したら変更や新規の設定を残さない', () => {
         const { main } = repo();
