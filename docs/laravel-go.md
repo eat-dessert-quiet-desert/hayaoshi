@@ -31,3 +31,7 @@
 - **画面の資産。** Vite のビルド結果はバイナリに埋め込まれない。本番の形では `public/build/` を一緒に置く。
 - **マイグレーション。** Go の関数で書き、前にしか進めない（戻す関数を持たない）。直すときは新しいマイグレーションを足す。
 - **リスナーの登録。** `listeners.All` に足し忘れても何も言わずに動かない。足したら発火するテストを書く。
+- **テストの応答の型。** `client.Get`・`client.Post` が返すのは `laraveltest` ではなく `go.laravel.com/webtest` の `*webtest.Response`。テストの補助関数の戻り値に書くときはこちらを import する。
+- **`AssertInertia` は画面のファイルも見る。** `resources/js/pages/` に同じ名前のファイルが無いと落ちる。ハンドラーとテストだけ先に書くと、画面を置くまで通らない。
+- **文字数の数え方。** `rule.Max` は文字列を Unicode の文字（コードポイント）で数える。HTML の `maxlength` は UTF-16 の単位で数える（絵文字は2）ので、入力欄に `maxlength` を付けると上限が食い違い、貼り付けも黙って切られる。画面では `Array.from(値).length` で数えて見た目で知らせる。
+- **入力の空白。** 全角の空白も含めて前後の空白は `TrimStrings` が除き、空になった値は `ConvertEmptyStrings` が `nil` にする。空白だけの入力は `rule.Required` で落ちる。

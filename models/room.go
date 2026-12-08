@@ -54,6 +54,10 @@ func FindRoomByHostToken(ctx context.Context, token string) (Room, error) {
 	return model.Query[Room]().WhereEq("host_token_hash", hashHostToken(token)).First(ctx)
 }
 
+func FindRoomByJoinCode(ctx context.Context, code string) (Room, error) {
+	return model.Query[Room]().WhereEq("join_code", code).First(ctx)
+}
+
 func (r Room) JoinPath() string {
 	return "/join/" + r.JoinCode
 }
