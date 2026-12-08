@@ -11,12 +11,15 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import {
     chmodSync,
     existsSync,
+    lstatSync,
     mkdirSync,
     mkdtempSync,
     readFileSync,
     realpathSync,
+    renameSync,
     rmSync,
     statSync,
+    symlinkSync,
     writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -294,6 +297,23 @@ describe('作る（create.sh・setup.sh）', { timeout: 15_000 }, () => {
         const r = wt('env-init.sh', main);
         expect(r.status, r.stderr).toBe(0);
         expect(statSync(file).mode & 0o777).toBe(mode);
+    });
+
+    it('既存設定がリンクならリンクと参照先を変更せずに止まる', () => {
+        const { main, dir } = repo();
+        const file = join(main, '.env');
+        const target = join(dir, 'local-settings');
+        renameSync(file, target);
+        chmodSync(target, 0o600);
+        symlinkSync(target, file);
+        const before = readFileSync(target, 'utf8');
+        const r = wt('env-init.sh', main);
+        expect(r.status).toBe(1);
+        expect(r.stderr).toContain('通常ファイルにコピー');
+        expect(r.stdout + r.stderr).not.toContain(SECRET);
+        expect(lstatSync(file).isSymbolicLink()).toBe(true);
+        expect(statSync(target).mode & 0o777).toBe(0o600);
+        expect(readFileSync(target, 'utf8')).toBe(before);
     });
 
     it.each(['main', 'worktree'])('同じ %s に同時に初期化が入っても APP_KEY は1回だけ作る', (kind) => {

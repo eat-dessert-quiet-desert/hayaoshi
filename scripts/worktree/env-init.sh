@@ -36,6 +36,11 @@ single_run_lock hayaoshi-worktree-ports >&2 || exit 1
 trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
+# 別の worktree の設定を指すリンクを、置換したり参照先ごと書き換えたりしない。
+if [ -L "$ENV" ]; then
+  say ".env がシンボリックリンクです。この作業場所専用の通常ファイルにコピーしてから env:init をやり直してください"
+  exit 1
+fi
 
 linked=""
 if wt_is_linked "$ROOT"; then
