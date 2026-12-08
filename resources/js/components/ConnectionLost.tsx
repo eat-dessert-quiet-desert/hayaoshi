@@ -1,12 +1,21 @@
-import { useConnectionStatus } from '@laravel/echo-react';
+import { echo } from '@laravel/echo-react';
+import { useSyncExternalStore } from 'react';
+
+function subscribeToConnection(notify: () => void) {
+    return echo<'reverb'>().connector.onConnectionChange(notify);
+}
 
 /**
  * WebSocket が繋がっていない間だけ出す帯。繋ぎ直した後の取り直しは Inertia の live props がやる。
  * 高さは司会者・参加者の画面の上の余白（24px）に収め、参加コードや問題番号に重ねない。
  */
 export default function ConnectionLost() {
-    const status = useConnectionStatus();
-    if (status === 'connected') return null;
+    const disconnected = useSyncExternalStore(
+        subscribeToConnection,
+        () => echo<'reverb'>().connectionStatus() !== 'connected',
+        () => false,
+    );
+    if (!disconnected) return null;
 
     return (
         <span
@@ -17,7 +26,7 @@ export default function ConnectionLost() {
             <svg
                 viewBox="0 0 24 24"
                 aria-hidden="true"
-                className="size-5 animate-pulse"
+                className="size-5"
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="2.5"

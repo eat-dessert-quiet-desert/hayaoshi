@@ -1,5 +1,5 @@
 import { Form } from '@inertiajs/react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 interface Props {
     action: string;
@@ -11,6 +11,7 @@ interface Props {
 }
 
 export default function EntryForm({ action, name, label, submit, maxLength, digits = false }: Props) {
+    const input = useRef<HTMLInputElement>(null);
     const [value, setValue] = useState('');
     const length = Array.from(value.trim()).length;
     const tooLong = length > maxLength;
@@ -22,7 +23,12 @@ export default function EntryForm({ action, name, label, submit, maxLength, digi
     }
 
     return (
-        <Form action={action} method="post" disableWhileProcessing className="flex w-full max-w-sm flex-col gap-4">
+        <Form
+            action={action}
+            method="post"
+            onError={() => input.current?.focus()}
+            className="flex w-full max-w-sm flex-col gap-5"
+        >
             {({ errors, processing, clearErrors }) => {
                 const error = errors[name];
                 const reason = tooLong ? `${maxLength}文字まで` : error;
@@ -30,42 +36,68 @@ export default function EntryForm({ action, name, label, submit, maxLength, digi
 
                 return (
                     <>
-                        <input
-                            name={name}
-                            value={value}
-                            onChange={(event) => {
-                                setValue(clean(event.target.value));
-                                clearErrors();
-                            }}
-                            placeholder={label}
-                            aria-label={label}
-                            aria-invalid={invalid}
-                            aria-describedby={errorId}
-                            inputMode={digits ? 'numeric' : 'text'}
-                            enterKeyHint="go"
-                            autoComplete="off"
-                            autoCapitalize="off"
-                            autoCorrect="off"
-                            spellCheck={false}
-                            autoFocus
-                            className={`w-full rounded-2xl border-4 bg-white py-4 text-center text-2xl font-bold text-slate-900 outline-none placeholder:font-bold placeholder:text-slate-400 focus:border-amber-400 ${
-                                digits ? 'font-mono tracking-widest tabular-nums' : ''
-                            } ${invalid ? 'border-red-500 bg-red-50 focus:border-red-500' : 'border-white'} ${
-                                error === undefined ? '' : 'animate-shake'
-                            }`}
-                        />
-                        <p
-                            id={errorId}
-                            role="alert"
-                            className="-mt-2 min-h-6 text-center text-base font-bold text-red-400"
-                        >
-                            {reason}
-                        </p>
+                        <div className="flex flex-col">
+                            <label
+                                htmlFor={name}
+                                className="mb-2 flex items-baseline justify-between gap-2 text-base font-bold text-slate-200"
+                            >
+                                {label}
+                                <span className="sr-only">
+                                    {maxLength}
+                                    {digits ? '桁' : '文字まで'}
+                                </span>
+                                <span aria-hidden="true" className="text-sm font-medium text-slate-300 tabular-nums">
+                                    {length} / {maxLength}
+                                </span>
+                            </label>
+                            <input
+                                ref={input}
+                                readOnly={processing}
+                                id={name}
+                                name={name}
+                                value={value}
+                                onChange={(event) => {
+                                    setValue(clean(event.target.value));
+                                    clearErrors();
+                                }}
+                                aria-invalid={invalid}
+                                aria-describedby={invalid ? errorId : undefined}
+                                inputMode={digits ? 'numeric' : 'text'}
+                                enterKeyHint="go"
+                                autoComplete="off"
+                                autoCapitalize="off"
+                                autoCorrect="off"
+                                spellCheck={false}
+                                autoFocus
+                                className={`w-full rounded-2xl border-4 px-4 py-3 text-center text-3xl font-bold text-slate-900 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
+                                    digits ? 'font-mono tracking-widest tabular-nums' : ''
+                                } ${invalid ? 'border-red-400 bg-red-50' : 'border-white bg-white focus:border-amber-400'} ${
+                                    error === undefined ? '' : 'motion-safe:animate-shake'
+                                }`}
+                            />
+                            <p
+                                id={errorId}
+                                role="alert"
+                                className="flex items-center gap-2 font-bold text-red-300 not-empty:pt-2"
+                            >
+                                {invalid && (
+                                    <span
+                                        aria-hidden="true"
+                                        className="grid size-5 shrink-0 place-items-center rounded-full bg-red-300 text-sm text-slate-900"
+                                    >
+                                        !
+                                    </span>
+                                )}
+                                {reason}
+                            </p>
+                        </div>
                         <button
                             type="submit"
+                            aria-busy={processing}
                             disabled={processing || !ready}
-                            className="w-full rounded-2xl bg-amber-400 py-5 text-2xl font-bold text-slate-900 shadow-[0_6px_0_0] shadow-amber-600 transition active:translate-y-1.5 active:shadow-none disabled:translate-y-1.5 disabled:opacity-40 disabled:shadow-none"
+                            className="flex w-full items-center justify-center gap-3 rounded-2xl bg-amber-400 py-4 text-2xl font-bold text-slate-900 shadow-[0_6px_0_0] shadow-amber-600 transition focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-white active:translate-y-1.5 active:shadow-none disabled:translate-y-1.5 disabled:opacity-50 disabled:shadow-none"
                         >
+                            {processing && <span aria-hidden="true" className="pending-mark" />}
                             {submit}
                         </button>
                     </>
