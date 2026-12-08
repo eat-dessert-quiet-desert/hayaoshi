@@ -34,7 +34,7 @@ hayaoshi は、集まりで各自のスマホを早押しボタンにするサ�
 
 - 作業は GitHub の issue から始める（skill `start`）。TODO・残課題はコードや docs に書かず issue にする。
 - 作業は `.claude/worktrees/` の worktree で行う。作るのは `EnterWorktree`（skill `start`）、消すのは `pnpm wt:rm`。本体のクローンは `main` のまま置く。
-- 1回の作業（1スレッド）で扱う issue は1つ。作業中に見つけた不具合は、聞かずにその PR で直す。
+- 1回の作業（1スレッド）で複数の issue を扱ってよい。作業中に見つけた不具合は、聞かずにその PR で直す。
 - 調べ物や機械作業を手分けするとき（Codex を含む）は skill `delegate`。
 
 ## ブランチと PR
