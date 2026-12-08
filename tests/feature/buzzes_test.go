@@ -289,7 +289,7 @@ func questionNo(no int64) url.Values {
 	return url.Values{"question_no": {strconv.FormatInt(no, 10)}}
 }
 
-// advance stands in for the host's "next question", which has no screen or route yet.
+// advance moves the room on at the desk, without the host's route (questions_test.go goes through it).
 func advance(t *testing.T, client *laraveltest.Client, room models.Room, from int64) {
 	t.Helper()
 

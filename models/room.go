@@ -60,6 +60,18 @@ func FindRoomByJoinCode(ctx context.Context, code string) (Room, error) {
 	return model.Query[Room]().WhereEq("join_code", code).First(ctx)
 }
 
+// HostPath is the host link of the room that was created with token. The room cannot build it: only the
+// token's hash is stored.
+func HostPath(token string) string {
+	return "/host/" + token
+}
+
+// NextQuestionPath is where the host's screen sends "next question". It hangs off the host link, so the
+// join link and the join code never reach it.
+func NextQuestionPath(token string) string {
+	return HostPath(token) + "/questions"
+}
+
 func (r Room) JoinPath() string {
 	return "/join/" + r.JoinCode
 }

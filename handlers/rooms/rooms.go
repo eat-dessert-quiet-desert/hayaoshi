@@ -22,7 +22,9 @@ func Store(r *web.Request) *web.Response {
 }
 
 func Show(r *web.Request) *web.Response {
-	room, err := models.FindRoomByHostToken(r, r.PathValue("token"))
+	token := r.PathValue("token")
+
+	room, err := models.FindRoomByHostToken(r, token)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -49,6 +51,7 @@ func Show(r *web.Request) *web.Response {
 	return inertia.Render("Host/Lobby", inertia.Props{
 		"joinCode":   room.JoinCode,
 		"joinUrl":    urls.To(r, room.JoinPath()),
+		"nextUrl":    models.NextQuestionPath(token),
 		"nicknames":  inertia.Live(nicknames, events.ParticipantJoined{RoomID: room.ID}),
 		"questionNo": inertia.Live(state.QuestionNo, changed),
 		"winner":     inertia.Live(winner, changed),

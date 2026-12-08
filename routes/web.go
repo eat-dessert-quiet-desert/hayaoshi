@@ -11,6 +11,7 @@ import (
 	"app/handlers/home"
 	"app/handlers/joincodes"
 	"app/handlers/participants"
+	"app/handlers/questions"
 	"app/handlers/rooms"
 )
 
@@ -18,6 +19,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Get("/", home.Show).Name("home")
 	route.Post("/rooms", rooms.Store).Name("rooms.store")
 	route.Get("/host/{token}", rooms.Show).Name("rooms.show")
+	route.Post("/host/{token}/questions", questions.Store).Name("questions.store")
 
 	route.Post("/join", joincodes.Store).Name("joincodes.store")
 	route.Get("/join/{code}", participants.Create).Name("participants.create")

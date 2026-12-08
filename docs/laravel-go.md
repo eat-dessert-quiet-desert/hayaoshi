@@ -37,6 +37,8 @@
 - **切れた接続に気づくまで。** pusher-js は既定で 30 秒黙ってから ping を送り、さらに 30 秒待つ。`configureEcho` に `activityTimeout`・`pongTimeout` を渡して縮めている（`resources/js/app.tsx`）。
 - **Vite の監視の除外。** `server.watch.ignored` に `**/.claude/worktrees/**` と書くと、worktree の中で起こした dev サーバーが自分のファイル全部を見なくなる（直しても画面が変わらない）。作業場所から見た位置で書く。
 - **待受ポート。** アプリは `SERVER_HOST`・`SERVER_PORT`（既定 127.0.0.1:8000）、WebSocket は `REVERB_SERVER_HOST`・`REVERB_SERVER_PORT`（既定 0.0.0.0:8080）、画面が繋ぐ先は `REVERB_HOST`・`REVERB_PORT`。worktree ごとの割り当ては `worktree.md`。
+- **手元のブラウザで開くときは `127.0.0.1`。** アプリは既定で IPv4 の `127.0.0.1` だけで待ち受ける。`localhost` は IPv6（`::1`）が先に引かれることがあり、同じ番号のポートを別のプロセスが IPv6 で持っていると、そちらの 404 が返る（アプリのログには何も出ない）。
+- **ブランチを取り込んで依存が増えたら `pnpm install`。** 入れ忘れると `pnpm check` が「モジュールが見つからない」で落ちる。配信の設定（`REVERB_*`）が増えたときは `pnpm env:init` も流す。
 - **アプリの鍵。** `go run . key:generate` は `.env` の `APP_KEY` に直接書く（`--show` は値を画面に出すので使わない）。
 - **画面の資産。** Vite のビルド結果はバイナリに埋め込まれない。本番の形では `public/build/` を一緒に置く。
 - **production のホストの検査。** `APP_ENV=production`（未設定も同じ）では、`APP_URL` のホスト以外への要求に 400 を返す（`/up` は別）。Docker で動かす形はこれに当たる（`architecture.md`）。
