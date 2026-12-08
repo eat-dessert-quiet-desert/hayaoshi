@@ -15,7 +15,7 @@ interface Props {
 /**
  * 司会者が次の問題へ進めるボタン。進めると勝者の表示と受付中の問題が消えて戻せないので、2 段階にする。
  *
- * 1 回目で確定のボタンが別の位置（上）に出て、元の位置は「やめる」に変わる。同じ位置の 2 度押しは
+ * 1 回目で確定のボタンが別の位置（左）に出て、元の位置は「やめる」に変わる。同じ位置の 2 度押しは
  * 「確認に入る → やめる」になり、進まない。2 問進む誤操作（二重送信・別のタブ）は、見ていた問題番号を
  * 一緒に送ってサーバーが止める。問題番号が変わったら確認を解くので、呼ぶ側は key に問題番号を渡す。
  */
@@ -38,11 +38,7 @@ export default function NextQuestion({ action, questionNo }: Props) {
     }, [confirming]);
 
     return (
-        <Form
-            action={action}
-            method="post"
-            className="fixed right-4 bottom-4 z-10 flex flex-col-reverse items-center gap-4 lg:right-8 lg:bottom-8"
-        >
+        <Form action={action} method="post" className="flex flex-row-reverse items-center gap-4">
             {({ processing }) => (
                 <>
                     <input type="hidden" name="question_no" value={questionNo} />
@@ -78,7 +74,7 @@ export default function NextQuestion({ action, questionNo }: Props) {
                             type="submit"
                             aria-label={`第 ${questionNo + 1} 問へ進む`}
                             disabled={processing}
-                            className={`${round} relative animate-pop bg-amber-400 text-slate-900 shadow-[0_6px_0_0] shadow-amber-700 active:translate-y-1.5 active:bg-amber-500 active:shadow-none disabled:translate-y-1.5 disabled:bg-amber-500 disabled:shadow-none`}
+                            className={`${round} relative motion-safe:animate-pop bg-amber-400 text-slate-900 shadow-[0_6px_0_0] shadow-amber-700 active:translate-y-1.5 active:bg-amber-500 active:shadow-none disabled:translate-y-1.5 disabled:bg-amber-500 disabled:shadow-none`}
                         >
                             <svg
                                 viewBox="0 0 24 24"

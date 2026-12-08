@@ -12,6 +12,7 @@
         'Segoe UI Symbol', 'Noto Color Emoji';
     --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
 
+    --animate-buzz-ring: buzz-ring 1.6s ease-out infinite;
     --animate-shake: shake 0.3s ease-in-out;
     --animate-pop: pop 0.35s ease-out;
     /* 開いた直後の「繋いでいる途中」では出さない（読み上げにも出さない）。1.5 秒たっても繋がらないときだけ見せる。 */
@@ -43,6 +44,13 @@
         }
     }
 
+    @keyframes buzz-ring {
+        to {
+            transform: scale(1.15);
+            opacity: 0;
+        }
+    }
+
     @keyframes shake {
         25% {
             transform: translateX(-8px);
@@ -51,4 +59,9 @@
             transform: translateX(8px);
         }
     }
+}
+
+/* 送信中は静止時にも欠けた輪で示す。 */
+.pending-mark {
+    @apply inline-block size-[1em] shrink-0 rounded-full border-[0.15em] border-current border-r-transparent motion-safe:animate-spin;
 }
