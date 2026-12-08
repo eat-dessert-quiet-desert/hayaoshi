@@ -16,7 +16,7 @@ Claude Code と Codex の両方で、同じ指示・skill・歯止めが効く�
 | `git stash`・`git config` の書き込み・本体のクローンでのブランチ切り替え              | 全 worktree で共有している                            | `checks/shared-git.ts`                     |
 | 名前一致の `pkill` / `killall`（自分の worktree に絞れていないもの）                  | 別の worktree や人の dev サーバーまで落とす           | `checks/local-cleanup.ts`                  |
 | Docker のコンテナ・ボリュームを名前や ID で止める／消す／掃除する、本体での `docker compose down`、`-p` で別のプロジェクトを指す compose | Docker のデーモンはマシンに1つで、別の worktree や人のコンテナまで落とす | settings の deny・`checks/shared-docker.ts` |
-| 重い判断（新しい依存・テーブル・層）を含むのに設計メモへのリンクが無い `gh pr create` | 承認を待たずに入れた跡になる（`docs/design-memo.md`） | `checks/design-memo.ts`                    |
+| 重い判断（新しい依存・テーブル・層）を含むのに設計メモへのリンクが無い `gh pr create` | 調べずに入れた跡になる（`docs/design-memo.md`）       | `checks/design-memo.ts`                    |
 | issue・リポジトリ・リリースの削除、コメントの `--delete-last`、`rm -rf`               | 取り消せない                                          | settings の deny                           |
 | `gh repo edit`（GitHub 側の設定）                                                     | 全員に効く。人がその場で判断する                      | settings の ask                            |
 
