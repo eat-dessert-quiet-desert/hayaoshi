@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"app/events"
 	"app/models"
 	"app/services/buzz"
 )
@@ -67,7 +68,8 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	r.Session().Put(sessionKey(room), participant.ID)
+	r.Session().Put(sessionKey(room.ID), participant.ID)
+	events.Announce(r, events.ParticipantJoined{RoomID: room.ID, Nickname: participant.Nickname})
 
 	return web.RedirectRoute("participants.show", "code", room.JoinCode)
 }
@@ -86,19 +88,18 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	props := inertia.Props{
+	var winner *string
+	if state.Winner != nil {
+		winner = &state.Winner.Nickname
+	}
+	changed := events.QuestionChanged{RoomID: room.ID}
+
+	return inertia.Render("Participant/Lobby", inertia.Props{
 		"nickname":   participant.Nickname,
 		"buzzUrl":    room.BuzzPath(),
-		"questionNo": state.QuestionNo,
-		"winner":     nil,
-		"won":        false,
-	}
-	if state.Winner != nil {
-		props["winner"] = state.Winner.Nickname
-		props["won"] = state.Winner.ID == participant.ID
-	}
-
-	return inertia.Render("Participant/Lobby", props)
+		"questionNo": inertia.Live(state.QuestionNo, changed),
+		"winner":     inertia.Live(winner, changed),
+	})
 }
 
 // Current returns the room named in the URL and the participant this device joined it as.
@@ -109,7 +110,7 @@ func Current(r *web.Request) (models.Room, models.Participant, bool, error) {
 		return models.Room{}, models.Participant{}, false, err
 	}
 
-	id, ok := r.Session().Value[int64](sessionKey(room))
+	id, ok := r.Session().Value[int64](sessionKey(room.ID))
 	if !ok {
 		return room, models.Participant{}, false, nil
 	}
@@ -125,6 +126,16 @@ func Current(r *web.Request) (models.Room, models.Participant, bool, error) {
 	return room, participant, true, nil
 }
 
-func sessionKey(room models.Room) string {
-	return fmt.Sprintf("participants.%d", room.ID)
+// InRoom reports whether this device joined the room with the given ID, for the room's broadcast channel.
+func InRoom(r *web.Request, roomID int64) (bool, error) {
+	id, ok := r.Session().Value[int64](sessionKey(roomID))
+	if !ok {
+		return false, nil
+	}
+
+	return model.Query[models.Participant]().WhereEq("room_id", roomID).WhereEq("id", id).Exists(r)
+}
+
+func sessionKey(roomID int64) string {
+	return fmt.Sprintf("participants.%d", roomID)
 }

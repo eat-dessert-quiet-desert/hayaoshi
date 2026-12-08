@@ -64,7 +64,9 @@ export default defineConfig({
     ]),
     server: {
         host: 'localhost',
-        watch: { ignored: ['**/storage/**', '**/.claude/worktrees/**'] },
+        // worktree の除外はこの作業場所から見た位置で書く。`**/.claude/worktrees/**` だと、worktree の中で起こした
+        // dev サーバーが自分のファイル全部を見なくなり、直しても画面に反映されない。
+        watch: { ignored: ['**/storage/**', `${import.meta.dirname}/.claude/worktrees/**`] },
     },
     test: {
         // 日付の不具合を手元の時刻帯で見逃さない。

@@ -5,6 +5,8 @@
 #   本体のクローン: `.env` が無ければ `.env.example` から作る。ポートは雛形の既定値（8000・8080）のまま
 #   worktree:       `.env` が無ければ本体の `.env`（無ければ `.env.example`）を写し、待受ポートをこの worktree の分に差し替える
 #   どちらも:       APP_KEY が空なら `go run . key:generate` で書き込む（値は画面に出ない）
+#                   WebSocket の資格情報（REVERB_APP_ID・REVERB_APP_KEY・REVERB_APP_SECRET）が空なら乱数で埋める
+#                   BROADCAST_CONNECTION が雛形の昔の既定（log）のままなら reverb に直す
 #
 # なぜスクリプトが要るか:
 #   秘密のファイルはエージェントから読めないようにしてある（settings.json の deny と
@@ -13,7 +15,8 @@
 #
 # 安全の決まり:
 #   1. 値を出力しない。出すのはファイル名とポート番号だけ
-#   2. 既にある `.env` は丸ごと上書きしない。worktree で差し替えるのは待受ポートのキー（WT_PORT_KEYS）と APP_URL だけ
+#   2. 既にある `.env` は丸ごと上書きしない。worktree で差し替えるのは待受ポートのキー（WT_PORT_KEYS）と APP_URL だけ。
+#      ほかに書くのは、空のキーを埋めるときと、BROADCAST_CONNECTION の log → reverb だけ
 #   3. 割り当て済みのポート（範囲の中で、ほかの worktree と重ならない）は付け直さない
 set -uo pipefail
 
@@ -80,6 +83,25 @@ if wt_is_linked "$ROOT"; then
     env_set REVERB_PORT "$reverb" || exit 1
   fi
   say "待受ポート: アプリ ${app}・WebSocket ${reverb}"
+fi
+
+# WebSocket のサーバー（`go run . reverb:start`）は、資格情報が1つでも空だと起きない。手元だけで使う値なので
+# 乱数で足りる（アプリと WebSocket のサーバーが同じ `.env` を読む）。本体の `.env` を写した worktree は本体と同じ値になる。
+for key in REVERB_APP_ID REVERB_APP_KEY REVERB_APP_SECRET; do
+  if ! grep -q "^${key}=" "$ENV" || grep -Eq "^${key}=(\"\"|'')?\$" "$ENV"; then
+    value=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n') && [ -n "$value" ] && env_set "$key" "$value" || {
+      say "${key} を作れなかった"
+      exit 1
+    }
+    say "${key} を作った"
+  fi
+done
+
+# 画面は部屋のチャンネルを購読して勝者を受け取る。`log`（雛形の昔の既定）のままだと購読が 403 で断られ、
+# 再読み込みするまで何も出ない。
+if grep -q '^BROADCAST_CONNECTION=log$' "$ENV"; then
+  env_set BROADCAST_CONNECTION reverb || exit 1
+  say "BROADCAST_CONNECTION を log から reverb に直した"
 fi
 
 if ! grep -q '^APP_KEY=..*' "$ENV"; then

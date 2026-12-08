@@ -10,7 +10,7 @@
 | 作る（エージェント）         | `EnterWorktree` に `name` を渡す | `WorktreeCreate` フックが下の `wt:new` と同じスクリプトを流す             |
 | 作る（手・Codex）            | `pnpm wt:new chore-13-some-task` | 最後に出るパスが作業場所。stdout にはそのパスだけが出る                   |
 | 用意だけやり直す             | `pnpm wt:setup <パス>`           | 途中で止まったとき。同じ名前で `wt:new` し直しても同じ                    |
-| 動かす                       | 中で `go run . migrate` → `pnpm dev` | 待受ポートは `wt:new` の最後に出る（`.env` に書いてある）             |
+| 動かす                       | 中で `go run . migrate` → `pnpm dev` | 待受ポートは `wt:new` の最後に出る（`.env` に書いてある）。アプリ・キューのワーカー・WebSocket のサーバー・Vite が起きる |
 | 1本消す                      | `pnpm wt:rm <名前かパス>`        | ブランチは残る                                                            |
 | マージ済みをまとめて片づける | `pnpm wt:prune [--dry-run]`      | 普段は自動（下）。片づかないときは `.git/wt-prune.log` に理由が残っている |
 
@@ -32,7 +32,7 @@
 | 依存（npm）  | `pnpm install --frozen-lockfile --prefer-offline`（重い工程の列に並ぶ）。pnpm のストアは共有なので実体はほぼ増えない               |
 | 依存（Go）   | `go mod download`（重い工程の列に並ぶ）。モジュールのキャッシュはマシンで1つ                                                       |
 | git のフック | install の中で husky が `.husky/_` を作る。用意の最後に、pull 後のフック（`post-merge`）が見つかるかを確かめる                   |
-| `.env`       | `scripts/worktree/env-init.sh` が本体の `.env`（無ければ `.env.example`）を写し、待受ポートだけを差し替える。値は読まず・出さない |
+| `.env`       | `scripts/worktree/env-init.sh` が本体の `.env`（無ければ `.env.example`）を写し、待受ポートだけを差し替える。値は読まず・出さない。空の WebSocket の資格情報（`REVERB_APP_ID`・`REVERB_APP_KEY`・`REVERB_APP_SECRET`）は乱数で埋め、`BROADCAST_CONNECTION=log`（雛形の昔の既定）は `reverb` に直す |
 | Node の版    | `devEngines.runtime` で pnpm が入れる。マシンの PATH では決めない                                                                  |
 
 ### 待受ポート

@@ -12,6 +12,14 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile --ignore-scripts
 COPY . .
+# 画面が繋ぐ WebSocket の鍵・ポート・方式は、ビルドのときに画面へ焼き込まれる（実行時の環境変数では変わらない）。
+# ブラウザから見た値を渡す（compose.yaml の build.args）。ホスト名は渡さない: 画面を開いたのと同じホスト名に繋ぐ。
+ARG VITE_REVERB_APP_KEY=hayaoshi
+ARG VITE_REVERB_PORT=8080
+ARG VITE_REVERB_SCHEME=http
+ENV VITE_REVERB_APP_KEY=$VITE_REVERB_APP_KEY \
+    VITE_REVERB_PORT=$VITE_REVERB_PORT \
+    VITE_REVERB_SCHEME=$VITE_REVERB_SCHEME
 # `pnpm build` は手元の順番待ち（scripts/with-lock.sh）を挟むので、中身の vp build を直に呼ぶ。
 RUN pnpm exec vp build
 

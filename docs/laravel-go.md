@@ -25,7 +25,17 @@
 - **DB。** 雛形の既定は PostgreSQL。`bootstrap/app.go` の `Drivers` を `sqlite.Driver` にし、`DATABASE_URL=sqlite:storage/database.sqlite` にした。
 - **テストの DB。** `laraveltest` は `DATABASE_URL` が無いと `RefreshDatabase` で落ちる。`tests/tests.go` で `sqlite::memory:` を渡している。
 - **SQLite の行ロック。** `LockForUpdate` は SQLite では何もしない。早押しの受付の並べ方を行ロックに頼らない（`architecture.md`）。
-- **WebSocket。** Reverb 互換のサーバーは別のプロセス（`go run . reverb:start`）。配信はキューを通るので、アプリ・キューのワーカー・WebSocket のサーバーの3つが要る。`.env` の `BROADCAST_CONNECTION=reverb` で有効になる（雛形の既定は `log`）。
+- **WebSocket。** Reverb 互換のサーバーは別のプロセス（`go run . reverb:start`。`pnpm dev` が一緒に起こす）。配信はキューを通るので、アプリ・キューのワーカー・WebSocket のサーバーの3つが要る。`.env` の `BROADCAST_CONNECTION=reverb` で有効になる（雛形の既定は `log`）。
+- **`log`・`discard` では private のチャンネルを購読できない。** 認可の関数が通しても、署名できる接続が無いので `POST /broadcasting/auth` が 403 を返す。テストでチャンネルの認可を確かめるときは、そのテストだけ `BROADCAST_CONNECTION=reverb` と `REVERB_*` のダミーを渡す（`tests/feature/broadcasts_test.go` の `reverb()`）。
+- **WebSocket の資格情報。** `REVERB_APP_ID`・`REVERB_APP_KEY`・`REVERB_APP_SECRET` が1つでも空だと `reverb:start` が起きない。`pnpm env:init` が空のものを乱数で埋める。
+- **キューのワーカーは空いていると 3 秒眠る（`queue:work --sleep`。秒の整数）。** キューを通る配信は、届くまで最大でその秒数かかる。すぐ届けたい出来事は `BroadcastNow() bool` で真を返す（送信がリクエストの中で走り、失敗は `event.Dispatch` の戻り値に出る。待つのは最大 10 秒なので、呼ぶ側の `ctx` に期限を付ける）。手元のワーカーは `--sleep=1` で起こしている。
+- **配信のテスト。** `broadcasttest.New(client)` が、送るはずだった配信を記録する（`Channels`・`Payload()`・`Queued`）。`tests.New`（1本のトランザクション）の中でも記録される。`BroadcastProps` の値は `Payload()["__inertia"]["props"]` に入る。
+- **live props。** `inertia.Live(値, 出来事)` を付けた props は、画面が出来事のチャンネルを購読し、出来事の `BroadcastProps` に同じ名前の値があればその場で差し替え、無ければその props だけ読み直す。繋ぎ直した後は live の props を全部読み直す。画面側は `createInertiaApp({ live: echo() })`（`@inertiajs/react/echo`。Inertia のクライアント 3.11 以上）と `configureEcho`。ページが持つ購読の一覧は、テストでは `response.Reload().JSON[T]()` の `liveProps` で読める。
+- **Echo の繋ぎ先は Vite の env で決まる。** `VITE_REVERB_APP_KEY`・`VITE_REVERB_PORT`・`VITE_REVERB_SCHEME`（と `VITE_REVERB_HOST`）はビルドのときに画面へ焼き込まれる。Docker でビルドするときは build arg で渡す。
+- **チャンネルの認可と CSRF。** Echo は `POST /broadcasting/auth` に Cookie の `XSRF-TOKEN` を使わず、`<meta name="csrf-token">` の値を `X-CSRF-TOKEN` で送る。`localhost` と HTTPS ではブラウザが `Sec-Fetch-Site` を付けるのでトークン無しでも通るが、LAN のアドレスに平文の HTTP で繋ぐスマホでは付かず、meta が無いと 419 で購読できない。`resources/views/app.html` に `{{csrfToken}}` の meta を置いている。
+- **Docker の画面のビルド。** `compose.yaml` の `build.args` が `VITE_REVERB_APP_KEY`（`REVERB_APP_KEY` と同じ値）・`VITE_REVERB_PORT`（WebSocket の公開ポート）・`VITE_REVERB_SCHEME` を渡す。値を変えたら `--build` で作り直す。
+- **切れた接続に気づくまで。** pusher-js は既定で 30 秒黙ってから ping を送り、さらに 30 秒待つ。`configureEcho` に `activityTimeout`・`pongTimeout` を渡して縮めている（`resources/js/app.tsx`）。
+- **Vite の監視の除外。** `server.watch.ignored` に `**/.claude/worktrees/**` と書くと、worktree の中で起こした dev サーバーが自分のファイル全部を見なくなる（直しても画面が変わらない）。作業場所から見た位置で書く。
 - **待受ポート。** アプリは `SERVER_HOST`・`SERVER_PORT`（既定 127.0.0.1:8000）、WebSocket は `REVERB_SERVER_HOST`・`REVERB_SERVER_PORT`（既定 0.0.0.0:8080）、画面が繋ぐ先は `REVERB_HOST`・`REVERB_PORT`。worktree ごとの割り当ては `worktree.md`。
 - **アプリの鍵。** `go run . key:generate` は `.env` の `APP_KEY` に直接書く（`--show` は値を画面に出すので使わない）。
 - **画面の資産。** Vite のビルド結果はバイナリに埋め込まれない。本番の形では `public/build/` を一緒に置く。

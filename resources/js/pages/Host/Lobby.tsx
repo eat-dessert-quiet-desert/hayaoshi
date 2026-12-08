@@ -1,5 +1,7 @@
 import { renderSVG } from 'uqr';
+import ConnectionLost from '../../components/ConnectionLost';
 import Crown from '../../components/Crown';
+import { useNewestQuestion } from '../../question';
 
 interface Props {
     joinCode: string;
@@ -9,13 +11,16 @@ interface Props {
     winner: string | null;
 }
 
-export default function Lobby({ joinCode, joinUrl, nicknames, questionNo, winner }: Props) {
+export default function Lobby({ joinCode, joinUrl, nicknames, ...props }: Props) {
+    const { questionNo, winner } = useNewestQuestion(props.questionNo, props.winner);
     const qr = `data:image/svg+xml;utf8,${encodeURIComponent(renderSVG(joinUrl, { ecc: 'M', border: 2 }))}`;
     const site = new URL(joinUrl).host;
     const empty = nicknames.length === 0;
 
     return (
         <main className="flex min-h-dvh flex-col bg-slate-900 text-white">
+            <ConnectionLost />
+
             <header className="flex flex-wrap items-center justify-center gap-x-10 gap-y-4 bg-white px-6 py-6 text-slate-900">
                 <span className="text-2xl font-bold text-slate-500 sm:text-3xl">{site}</span>
                 <span
