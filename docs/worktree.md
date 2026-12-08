@@ -44,7 +44,7 @@ Laravel Go のアプリと WebSocket（Reverb 互換）は、`.env` の決まっ
 | `SERVER_PORT`（`APP_URL` も合わせる）  | 8000 | 8100〜8199 のうち、ほかの worktree が持たない空き    |
 | `REVERB_SERVER_PORT`・`REVERB_PORT`    | 8080 | アプリと同じ番号の 8300〜8399（8105 なら 8305）      |
 
-- 空きは「ほかの worktree の `.env` に無い」かつ「いま listen されていない（`lsof`）」で決める。範囲と関数は `scripts/worktree/lib.sh`
+- 空きは「ほかの worktree の `.env` に無い」かつ「いま listen されていない（`lsof`）」で決める。設定の初期化は本体と全 worktree で直列化する。ポートと必要な鍵を揃えた後、同じディレクトリで1回だけファイルを置き換える。既存の `.env` がシンボリックリンクなら先に止まるため、作業場所専用の通常ファイルへコピーしてからやり直す。範囲と関数は `scripts/worktree/lib.sh`
 - 一度割り当てたら、`pnpm wt:setup` をやり直しても付け直さない（ほかの worktree と重なっていたときだけ付け直す）
 - Vite の dev サーバーのポートは割り当てない。Vite が空きを自分で選び、`public/hot` に書いたのをアプリが読む
 

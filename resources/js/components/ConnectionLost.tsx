@@ -1,43 +1,106 @@
-import { echo } from '@laravel/echo-react';
-import { useSyncExternalStore } from 'react';
+import { router } from '@inertiajs/react';
+import { echo, type ConnectionStatus } from '@laravel/echo-react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 
 function subscribeToConnection(notify: () => void) {
     return echo<'reverb'>().connector.onConnectionChange(notify);
 }
 
-/**
- * WebSocket が繋がっていない間だけ出す帯。繋ぎ直した後の取り直しは Inertia の live props がやる。
- * 高さは司会者・参加者の画面の上の余白（24px）に収め、参加コードや問題番号に重ねない。
- */
-export default function ConnectionLost() {
-    const disconnected = useSyncExternalStore(
+const messages = {
+    connecting: 'ライブ更新に接続中です。',
+    reconnecting: 'ライブ更新が停止しています。再接続中です。',
+    disconnected: 'ライブ更新が停止しています。',
+    failed: 'ライブ更新に接続できません。',
+} satisfies Record<Exclude<ConnectionStatus, 'connected'>, string>;
+
+type RefreshState = 'idle' | 'loading' | 'failed' | 'updated';
+
+export function useLobbyRefresh(role: 'host' | 'participant') {
+    const [refreshState, setState] = useState<RefreshState>('idle');
+    function reportFailure() {
+        setState('failed');
+        return false;
+    }
+
+    function refresh() {
+        router.reload({
+            only: role === 'host' ? ['questionNo', 'winner', 'nicknames'] : ['questionNo', 'winner'],
+            onStart: () => setState('loading'),
+            onSuccess: () => setState('updated'),
+            onNetworkError: reportFailure,
+            onHttpException: reportFailure,
+            onCancel: () => setState('idle'),
+        });
+    }
+
+    return { refreshState, refresh, reportFailure };
+}
+
+interface Props {
+    refreshState: RefreshState;
+    refresh: () => void;
+}
+
+export default function ConnectionLost({ refreshState, refresh }: Props) {
+    const connection = useSyncExternalStore<ConnectionStatus>(
         subscribeToConnection,
-        () => echo<'reverb'>().connectionStatus() !== 'connected',
-        () => false,
+        () => echo<'reverb'>().connectionStatus(),
+        () => 'connecting',
     );
-    if (!disconnected) return null;
+    const online = connection === 'connected';
+    const [outage, setOutage] = useState<'initial' | 'waiting' | 'connected' | 'interrupted' | 'recovered'>('initial');
+
+    useEffect(() => {
+        if (online) {
+            setOutage((previous) =>
+                previous === 'interrupted' || previous === 'recovered' ? 'recovered' : 'connected',
+            );
+            return;
+        }
+        const timer = window.setTimeout(() => {
+            setOutage((previous) => (previous === 'initial' || previous === 'waiting' ? 'waiting' : 'interrupted'));
+        }, 1500);
+        return () => window.clearTimeout(timer);
+    }, [online]);
+
+    const disconnected = !online && (outage === 'waiting' || outage === 'interrupted');
+    const showAction = disconnected || refreshState === 'failed' || refreshState === 'loading';
+    let connectionMessage = '';
+    if (disconnected)
+        connectionMessage =
+            messages[connection === 'connecting' && outage === 'interrupted' ? 'reconnecting' : connection];
+    else if (online && outage === 'recovered') connectionMessage = 'ライブ更新に再接続しました。';
+
+    const refreshMessage = {
+        idle: '',
+        failed: '通信を確認し、最新の状態を確認してください。',
+        loading: '最新の状態を確認中です。',
+        updated: '最新の状態を取得しました。',
+    }[refreshState];
 
     return (
-        <span
-            role="status"
-            aria-label="接続が切れています"
-            className="fixed inset-x-0 top-0 z-10 flex h-6 animate-late items-center justify-center bg-amber-400 text-slate-900"
+        <div
+            className={
+                showAction
+                    ? 'flex w-full shrink-0 flex-wrap items-center justify-center gap-x-3 bg-warning px-3 text-ink'
+                    : 'sr-only'
+            }
         >
-            <svg
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-                className="size-5"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-            >
-                <path d="M2.5 9.5a14 14 0 0 1 19 0" />
-                <path d="M6 13a9 9 0 0 1 12 0" />
-                <path d="M9.5 16.5a4 4 0 0 1 5 0" />
-                <path d="M12 20h.01" />
-                <path d="M4 3l16 18" />
-            </svg>
-        </span>
+            <p role="status" aria-atomic="true">
+                {connectionMessage}
+                {refreshMessage}
+            </p>
+            {showAction && (
+                <button
+                    type="button"
+                    aria-busy={refreshState === 'loading'}
+                    aria-disabled={refreshState === 'loading'}
+                    onClick={refreshState === 'loading' ? undefined : refresh}
+                    className="focus-control min-h-control font-bold underline"
+                >
+                    最新の状態を確認
+                </button>
+            )}
+        </div>
     );
 }

@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { router, usePage, usePoll } from '@inertiajs/react';
+import { useLayoutEffect, useState } from 'react';
 
 export interface Question {
     questionNo: number;
@@ -18,9 +19,46 @@ export function newest(shown: Question, incoming: Question): Question {
     return shown;
 }
 
+function questionIn(payload: unknown): Question | undefined {
+    if (typeof payload !== 'object' || payload === null || !('question_no' in payload) || !('winner' in payload))
+        return;
+    const { question_no: questionNo, winner } = payload;
+    if (
+        typeof questionNo === 'number' &&
+        Number.isSafeInteger(questionNo) &&
+        questionNo > 0 &&
+        (winner === null || typeof winner === 'string')
+    ) {
+        return { questionNo, winner };
+    }
+    return undefined;
+}
+
 export function useNewestQuestion(questionNo: number, winner: string | null): Question {
-    const [shown, setShown] = useState<Question>({ questionNo, winner });
-    const next = newest(shown, { questionNo, winner });
-    if (next !== shown) setShown(next);
+    const { roomChannel } = usePage<{ roomChannel: string }>().props;
+    const [shown, setShown] = useState({ roomChannel, question: { questionNo, winner } });
+    const incoming = { questionNo, winner };
+    const next = shown.roomChannel === roomChannel ? newest(shown.question, incoming) : incoming;
+    if (next !== shown.question) setShown({ roomChannel, question: next });
+
+    useLayoutEffect(() => {
+        // Compare each delivery before Inertia combines writes to the same props.
+        let latest = next;
+        return router.on('live', ({ detail }) => {
+            if (detail.channel.name !== roomChannel || detail.event !== 'QuestionChanged') return;
+            const change = questionIn(detail.payload);
+            if (!change || newest(latest, change) === latest) return false;
+            latest = change;
+            setShown({ roomChannel, question: change });
+            return;
+        });
+    }, [roomChannel, next]);
+
+    usePoll(10_000, {
+        only: ['questionNo', 'winner'],
+        preserveErrors: true,
+        onNetworkError: () => false,
+        onHttpException: () => false,
+    });
     return next;
 }

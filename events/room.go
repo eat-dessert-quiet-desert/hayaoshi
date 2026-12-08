@@ -10,6 +10,11 @@ import (
 	"go.laravel.com/event"
 )
 
+const (
+	QuestionNumberProp = "questionNo"
+	WinnerProp         = "winner"
+)
+
 // QuestionChanged tells every screen of a room which question is being asked and who won it, if anyone
 // has. Screens keep the newest question they have seen, so it always carries the question number.
 type QuestionChanged struct {
@@ -24,7 +29,7 @@ func (e QuestionChanged) BroadcastOn() []broadcast.Channel {
 
 // BroadcastProps hands the screens their new props, so nobody asks the server again to see the winner.
 func (e QuestionChanged) BroadcastProps() any {
-	return map[string]any{"questionNo": e.QuestionNo, "winner": e.Winner}
+	return map[string]any{QuestionNumberProp: e.QuestionNo, WinnerProp: e.Winner}
 }
 
 // BroadcastNow skips the queue: an idle worker looks for jobs only every few seconds, and the winner has

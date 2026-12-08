@@ -1,0 +1,14 @@
+{
+	auto_https off
+	default_sni {$TLS_HOST}
+	# バックエンドのエラー時にも、司会者用リンクを含む URI をログに残さない。
+	log default {
+		exclude http.log.error
+	}
+}
+
+https://{$TLS_HOST} {
+	tls /run/tls/cert.pem /run/tls/key.pem
+	reverse_proxy /app/* reverb:8080
+	reverse_proxy app:8000
+}

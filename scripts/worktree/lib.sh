@@ -11,7 +11,7 @@
 #   wt_is_linked <作業ツリー>     … それが（本体ではなく）追加の worktree なら 0
 #   wt_parse_name <名前>          … `種類|番号|slug|ディレクトリ名`
 #   wt_busy_pids <パス> [<除くPID>] … cwd がその中にあるプロセスの PID（1行1つ）
-#   wt_env_get <ファイル> <キー>    … .env の1行の値（ポートを読むためだけに使う。秘密のキーには使わない）
+#   wt_env_get <ファイル> <キー>    … .env の1行の値（ポート・暗号方式を読むためだけに使う。秘密のキーには使わない）
 #   wt_used_ports <本体> <除く作業ツリー> … ほかの worktree の .env が持つ待受ポート（1行1つ）
 #   wt_pick_offset <本体> <作業ツリー> … 範囲の中で、どの worktree も持たず・いま listen されていない番号
 #

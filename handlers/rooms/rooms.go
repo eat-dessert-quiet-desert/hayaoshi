@@ -9,7 +9,6 @@ import (
 
 	"app/events"
 	"app/models"
-	"app/services/buzz"
 )
 
 func Store(r *web.Request) *web.Response {
@@ -31,31 +30,21 @@ func Show(r *web.Request) *web.Response {
 
 	r.Session().Put(sessionKey(room.ID), true)
 
-	nicknames, err := room.Nicknames(r)
+	joinURL, err := urls.Route(r, "participants.create", "code", room.JoinCode)
+	if err != nil {
+		return web.Fail(err)
+	}
+	nextURL, err := urls.Route(r, "questions.store", "token", token)
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	state, err := buzz.Current(r, room.ID)
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	var winner *string
-	if state.Winner != nil {
-		winner = &state.Winner.Nickname
-	}
-
-	changed := events.QuestionChanged{RoomID: room.ID}
-
-	return inertia.Render("Host/Lobby", inertia.Props{
-		"joinCode":   room.JoinCode,
-		"joinUrl":    urls.To(r, room.JoinPath()),
-		"nextUrl":    models.NextQuestionPath(token),
-		"nicknames":  inertia.Live(nicknames, events.ParticipantJoined{RoomID: room.ID}),
-		"questionNo": inertia.Live(state.QuestionNo, changed),
-		"winner":     inertia.Live(winner, changed),
-	})
+	return inertia.Render("Host/Lobby", QuestionProps(room, inertia.Props{
+		"joinCode":  room.JoinCode,
+		"joinUrl":   joinURL,
+		"nextUrl":   nextURL,
+		"nicknames": inertia.Lazy(room.Nicknames).Live(events.ParticipantJoined{RoomID: room.ID}),
+	}))
 }
 
 // Hosting reports whether this device opened the host link of the room with the given ID, for the room's

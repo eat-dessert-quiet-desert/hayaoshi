@@ -81,7 +81,7 @@ func TestAPressStillWinsWhenTheBroadcastFails(t *testing.T) {
 	room, _ := createRoom(t, client.Context())
 	join(client, room, "たろう")
 
-	assertScreen(t, press(client, room, 1).AssertRedirect(room.PlayPath()), 1, "たろう", true)
+	assertScreen(t, press(client, room, 1).AssertRedirect(playPath(room)), 1, "たろう", true)
 	assertWinner(t, client, room, 1, "たろう")
 }
 
@@ -115,7 +115,7 @@ func TestTheScreensListenOnTheRoomsChannel(t *testing.T) {
 	join(client, room, "たろう")
 
 	listeners := map[string]string{"questionNo": "QuestionChanged", "winner": "QuestionChanged"}
-	assertLiveProps(t, client.Get(room.PlayPath()), room, listeners)
+	assertLiveProps(t, client.Get(playPath(room)), room, listeners)
 
 	listeners["nicknames"] = "ParticipantJoined"
 	assertLiveProps(t, client.NewBrowser().Get("/host/"+token), room, listeners)
@@ -137,7 +137,7 @@ func TestOnlyTheRoomsParticipantsAndHostMayListenToItsChannel(t *testing.T) {
 	subscribe(client.NewBrowser(), room).AssertForbidden()
 
 	visitor := client.NewBrowser()
-	visitor.Get(room.JoinPath()).AssertOK()
+	visitor.Get(joinPath(room)).AssertOK()
 	subscribe(visitor, room).AssertForbidden()
 
 	outsider := client.NewBrowser()

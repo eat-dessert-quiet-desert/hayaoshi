@@ -9,7 +9,6 @@ import (
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/webtest"
 
-	"app/models"
 	"app/tests"
 )
 
@@ -21,18 +20,18 @@ func TestTheHostMovesTheRoomToTheNextQuestion(t *testing.T) {
 	join(client, room, "たろう")
 	join(loser, room, "じろう")
 
-	host.Get(models.HostPath(token)).AssertOK().AssertInertia("Host/Lobby").
-		AssertProp("nextUrl", models.NextQuestionPath(token))
+	host.Get(hostPath(token)).AssertOK().AssertInertia("Host/Lobby").
+		AssertProp("nextUrl", urlFor(t, client, "questions.store", "token", token))
 
 	press(client, room, 1)
 
-	next(host, token, 1).AssertRedirect(models.HostPath(token)).AssertInertia("Host/Lobby").
+	next(host, token, 1).AssertRedirect(hostPath(token)).AssertInertia("Host/Lobby").
 		AssertProp("questionNo", 2).
 		AssertProp("winner", nil)
 	assertWinner(t, client, room, 2, "")
 
-	assertScreen(t, client.Get(room.PlayPath()), 2, "", false)
-	assertScreen(t, loser.Get(room.PlayPath()), 2, "", false)
+	assertScreen(t, client.Get(playPath(room)), 2, "", false)
+	assertScreen(t, loser.Get(playPath(room)), 2, "", false)
 	assertScreen(t, press(loser, room, 2), 2, "じろう", true)
 }
 
@@ -40,7 +39,7 @@ func TestTheHostCanSkipAQuestionNobodyWon(t *testing.T) {
 	client := tests.New(t)
 	room, token := createRoom(t, client.Context())
 
-	next(client, token, 1).AssertRedirect(models.HostPath(token)).AssertProp("questionNo", 2)
+	next(client, token, 1).AssertRedirect(hostPath(token)).AssertProp("questionNo", 2)
 	next(client, token, 2).AssertProp("questionNo", 3)
 	assertWinner(t, client, room, 3, "")
 }
@@ -56,7 +55,7 @@ func TestOnlyTheHostLinkMovesTheRoomToTheNextQuestion(t *testing.T) {
 
 	// The device has opened the host link, so its session may listen to the room. That mark moves nothing.
 	host := client.NewBrowser()
-	host.Get(models.HostPath(token)).AssertOK()
+	host.Get(hostPath(token)).AssertOK()
 
 	notTheHostLink := []string{
 		room.JoinCode,
@@ -74,19 +73,19 @@ func TestOnlyTheHostLinkMovesTheRoomToTheNextQuestion(t *testing.T) {
 			}
 			next(sender, guess, 1).AssertNotFound()
 		}
-		sender.Post(room.PlayPath()+"/questions", questionNo(1)).AssertNotFound()
-		sender.Post(room.JoinPath()+"/questions", questionNo(1)).AssertNotFound()
+		sender.Post(playPath(room)+"/questions", questionNo(1)).AssertNotFound()
+		sender.Post(joinPath(room)+"/questions", questionNo(1)).AssertNotFound()
 	}
 	assertWinner(t, client, room, 1, "たろう")
 	assertWinner(t, client, other, 1, "")
 
 	// Another room's host link moves that room, and only that room.
-	next(host, otherToken, 1).AssertRedirect(models.HostPath(otherToken))
+	next(host, otherToken, 1).AssertRedirect(hostPath(otherToken))
 	assertWinner(t, client, room, 1, "たろう")
 	assertWinner(t, client, other, 2, "")
 
 	// The link itself is enough: a device that never opened the host screen can use it.
-	next(client.NewBrowser(), token, 1).AssertRedirect(models.HostPath(token))
+	next(client.NewBrowser(), token, 1).AssertRedirect(hostPath(token))
 	assertWinner(t, client, room, 2, "")
 }
 
@@ -98,8 +97,8 @@ func TestSendingTheSameQuestionTwiceMovesTheRoomOnlyOnce(t *testing.T) {
 	join(client, room, "たろう")
 
 	next(client, token, 1).AssertProp("questionNo", 2)
-	next(client, token, 1).AssertRedirect(models.HostPath(token)).AssertProp("questionNo", 2)
-	next(secondTab, token, 1).AssertRedirect(models.HostPath(token)).AssertProp("questionNo", 2)
+	next(client, token, 1).AssertRedirect(hostPath(token)).AssertProp("questionNo", 2)
+	next(secondTab, token, 1).AssertRedirect(hostPath(token)).AssertProp("questionNo", 2)
 	assertWinner(t, client, room, 2, "")
 	assertQuestionBroadcasts(t, broadcasts, room, sent{2, ""})
 
@@ -142,7 +141,7 @@ func TestMovingToTheNextQuestionWithoutAValidQuestionNumberIsRejected(t *testing
 	press(client, room, 1)
 
 	for _, sent := range []url.Values{{}, {"question_no": {""}}, {"question_no": {"0"}}, {"question_no": {"-1"}}, {"question_no": {"abc"}}} {
-		client.From(models.HostPath(token)).Post(models.NextQuestionPath(token), sent).
+		client.From(hostPath(token)).Post(nextQuestionPath(token), sent).
 			AssertRedirectBackWithErrors("question_no")
 	}
 	assertWinner(t, client, room, 1, "たろう")
@@ -160,7 +159,7 @@ func TestAPressForTheQuestionTheHostLeftIsNotAccepted(t *testing.T) {
 	press(client, room, 1)
 	next(host, token, 1)
 
-	assertScreen(t, press(late, room, 1).AssertRedirect(room.PlayPath()), 2, "", false)
+	assertScreen(t, press(late, room, 1).AssertRedirect(playPath(room)), 2, "", false)
 	assertScreen(t, press(client, room, 1), 2, "", false)
 	assertWinner(t, client, room, 2, "")
 	assertQuestionBroadcasts(t, broadcasts, room, sent{1, "たろう"}, sent{2, ""})
@@ -185,11 +184,11 @@ func TestTheHostStillMovesOnWhenTheBroadcastFails(t *testing.T) {
 	client := tests.New(t, unreachableReverb())
 	room, token := createRoom(t, client.Context())
 
-	next(client, token, 1).AssertRedirect(models.HostPath(token)).AssertProp("questionNo", 2)
+	next(client, token, 1).AssertRedirect(hostPath(token)).AssertProp("questionNo", 2)
 	assertWinner(t, client, room, 2, "")
 }
 
 // next sends what the host's screen sends: the question that screen was showing.
 func next(client *laraveltest.Client, token string, from int64) *webtest.Response {
-	return client.From(models.HostPath(token)).Post(models.NextQuestionPath(token), questionNo(from))
+	return client.From(hostPath(token)).Post(nextQuestionPath(token), questionNo(from))
 }

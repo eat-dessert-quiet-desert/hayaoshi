@@ -8,14 +8,18 @@
 | 分野                     | 採ったもの                       | 理由                                                                                                                                    | 見直す合図                                      | 決めた記録 |
 | ------------------------ | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ---------- |
 | サーバーと画面の土台     | Laravel Go（Inertia ＋ React）   | ルーティング・DB・Inertia・Reverb 互換の WebSocket を1つで持つ。配信や画面の土台を任せ、早押しの受付に集中する。詰まった点は `laravel-go.md` | 使う機能がベータで壊れて回避できない・保守が止まった | 雛形       |
+| HTTP のログとトレース | Laravel Go の `LogHandler`、Go の `slog`、採用版が使う OpenTelemetry | ルートとステータスで調査できる。標準ロガーがログを記録する前に作る span event も同じルート表記に揃える | フレームワークがアクセスパスの記録範囲を設定可能になったとき | #41 |
+| 部屋作成・照合・入室のレート制限 | Laravel Go の `middleware.Throttle` | 既存のキャッシュで操作・端末・回線ごとに枠を持ち、429 と再試行時間を返せる | 開催規模や会場の共有回線で通常操作も制限されるとき | #44 |
+| 共有 LAN の HTTPS と WSS | Caddy の `reverse_proxy` | HTTPS の終端と WebSocket の転送を一つの入口で扱え、会場の証明書と鍵を読み取り専用で渡せる | 会場が既設の TLS 終端を使うようになった | [#50](https://github.com/sandglass-works/hayaoshi/issues/50#issuecomment-7508251544) |
 | フックのシェル構文の解析 | unbash                           | 正規表現で `;`・`&&` を区切ると引用符の中でも切れて誤検知する。解析すれば本文はデータ、`$(…)` の中は実行として拾える                    | —                                               | 雛形       |
 | QR コードの生成         | uqr                              | 依存が0で小さく、TypeScript の型付きで SVG の文字列を返す。画面で作れば、サーバーに画像の依存も経路も要らない。`qrcode` は CLI 用の依存を引き込み 2024 から更新なし、Go の `skip2/go-qrcode` は 2020 から止まっている | 保守が止まった・画像（PNG）で配る必要が出た | #3 |
 | 推測できない値（司会者用リンク） | Laravel Go の `str.Random`（`crypto/rand`）。DB には `crypto/sha256` の写しだけ | フレームワークと標準ライブラリで足りる | 値の失効・作り直しが要るようになった | #3 |
 | 参加者の端末の見分け（開き直しても同じ参加者） | Laravel Go のセッション（`r.Session()`） | `web` グループに最初から入っていて、参加者の ID を置くだけで足りる。自前の Cookie やトークンを作らない | 無操作で切れるのが困る長い集まりが出た（参加者ごとの推測できない値を長寿命の Cookie に持つ） | #4 |
-| ニックネーム・参加コードの検証 | Laravel Go の `r.Validate`・`rule.Required`・`rule.Max`（文字で数える）・`model.Unique`、DB の一意の索引 | 前後の空白の除去（`TrimStrings`）も含めて標準で足りる。同時の重複は索引が止める | 大文字小文字・全角半角の違いだけの名前も重複にしたくなった（正規化した列を足す） | #4 |
+| ニックネーム・参加コードの検証 | Laravel Go の `r.Validate`・`rule.Required`・`rule.Max`（文字で数える）、DB の一意の索引 | 前後の空白の除去（`TrimStrings`）も含めて標準で足りる。同じ部屋の名前と端末の重複をそれぞれ一意索引が止める | 大文字小文字・全角半角の違いだけの名前も重複にしたくなった（正規化した列を足す） | #4 |
 | 配信の受け取り（画面の WebSocket） | Inertia の live props ＋ `@laravel/echo-react`・`laravel-echo`・`pusher-js` | Laravel Go と Inertia の公式の組み合わせ。購読・props の差し替え・繋ぎ直した後の取り直し・接続の状態を任せられる。Reverb は Pusher のプロトコルなので、再接続や認可の往復を自作しない | Inertia が Echo なしの口（`@inertiajs/core/pusher`）を React 向けに出した（依存を `pusher-js` だけにできる）・SSE に替える | [#6](https://github.com/sandglass-works/hayaoshi/issues/6) |
 | 走査テストの構文解析・モジュール解決 | `@typescript/typescript6` | 型検査に使う `tsc` を更新しても、テストは従来のコンパイラ API を使える | 型検査用の TypeScript が必要な API を安定版として提供したとき | [#11](https://github.com/sandglass-works/hayaoshi/pull/11#issuecomment-7474829465) |
 | コンテナの土台のイメージ | 公式の `node`（画面のビルド）・`golang`（バイナリのビルド）・`alpine`（動かす段） | SQLite のドライバーが Go だけで書かれていて cgo が要らず、動かす段は静的なバイナリと `public/` だけで済む。入口のスクリプトにシェルが要るので distroless にしない | 入口のスクリプトが要らなくなった（distroless にできる） | #8 |
+| 実ブラウザの配信テスト | Playwright | 独立した参加端末と WebSocket の受信順を検証できる | 対象ブラウザが増えたとき | #52 |
 
 ## 自作を続けるもの
 
@@ -25,6 +29,6 @@
 | 走査テストのファイルの集め方・import の読み方 | `tooling/testing/sources.ts`・`tooling/testing/ts-project.ts` | TypeScript の API だけで足りる                                                                                                          | 走査テストが遅くなった             | 雛形       |
 | worktree をまたぐ重い工程の排他               | `scripts/lib/single-run.sh`                           | macOS に `flock(1)` が無く、`mkdir` は POSIX でアトミック。bash と標準のコマンドだけで済む                                             | Linux だけで回すようになった       | 雛形       |
 | 届く順が前後した配信の扱い（古い問題番号を捨てる） | `resources/js/question.ts`                    | 部屋の状態が「増えるだけ」なので比べるだけの数行。受付と同じく、このサービスの判断として見える所に置く                                 | 状態が戻ることのある操作（勝者の取り消しなど）を足す | #6 |
-| 司会者の誤操作防止の確認（次の問題へ） | `resources/js/components/NextQuestion.tsx` | 2 段階で、確定を別の位置に出す（同じ位置の 2 度押しは「やめる」）。`useState` とタイマー 1 つの数行。`confirm()`・ダイアログは文字で聞く形になり、長押しはキーボードで使えず説明文が欲しくなる | 戻せない操作が増えた（同じ部品を汎用の確認つきボタンに切り出す）・勝者の取り消しを足して「進める」が戻せるようになった | [#7](https://github.com/sandglass-works/hayaoshi/issues/7#issuecomment-7503521936) |
+| 司会者の誤操作防止の確認（次の問題へ） | `resources/js/components/NextQuestion.tsx` | 2 段階で、確定を別の位置に出す（同じ位置の 2 度押しは「やめる」）。確認時の問題番号を `useState` に保持する。`confirm()`・ダイアログは文字で聞く形になり、長押しはキーボードで使えず説明文が欲しくなる | 戻せない操作が増えた（同じ部品を汎用の確認つきボタンに切り出す）・勝者の取り消しを足して「進める」が戻せるようになった | [#7](https://github.com/sandglass-works/hayaoshi/issues/7#issuecomment-7503521936) |
 | 参加コード（6 桁の数字）                     | `models/room.go`                                      | `crypto/rand` で引き、一意制約に当たったら引き直すだけで数行                                                                           | 部屋が増えて引き直しが続く（寿命を持たせるか桁を増やす） | #3 |
 | Docker で動かす形の秘密（`APP_KEY`・`REVERB_APP_SECRET`）の用意 | `scripts/docker/entrypoint.sh` | 最初の起動で作って DB と同じボリュームに残す、十数行のシェル。鍵は `key:generate --show`、もう一方は `/dev/urandom`。イメージにも `.env` にも秘密を置かずに `docker compose up` だけで動く | 本番に置く（秘密を外の仕組みから渡す） | #8 |

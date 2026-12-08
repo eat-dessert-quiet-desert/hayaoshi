@@ -1,0 +1,57 @@
+# 会場用。compose.yaml に重ねる。参加者には Caddy の HTTPS ポートだけを公開する。
+services:
+    app:
+        ports: !reset []
+        build:
+            args:
+                VITE_REVERB_PORT: ${TLS_PORT:-443}
+                VITE_REVERB_SCHEME: https
+        environment:
+            APP_URL: https://${TLS_HOST:?TLS_HOST に証明書の対象ホストを指定}:${TLS_PORT:-443}
+            SESSION_SECURE_COOKIE: 'true'
+            HAYAOSHI_TLS_PROXY_IP: ${TLS_PROXY_IP:-172.30.248.14}
+        networks:
+            default:
+            venue:
+
+    reverb:
+        ports: !reset []
+        networks:
+            default:
+            venue:
+
+    proxy:
+        image: caddy:2-alpine
+        restart: unless-stopped
+        depends_on:
+            app:
+                condition: service_healthy
+            reverb:
+                condition: service_started
+        ports:
+            - '${TLS_PORT:-443}:443'
+        environment:
+            TLS_HOST: ${TLS_HOST:?TLS_HOST に証明書の対象ホストを指定}
+        networks:
+            venue:
+                ipv4_address: ${TLS_PROXY_IP:-172.30.248.14}
+        volumes:
+            - ./scripts/docker/Caddyfile:/etc/caddy/Caddyfile:ro
+            - type: bind
+              source: ${TLS_CERT_FILE:?TLS_CERT_FILE に証明書チェーンのパスを指定}
+              target: /run/tls/cert.pem
+              read_only: true
+              bind:
+                  create_host_path: false
+            - type: bind
+              source: ${TLS_KEY_FILE:?TLS_KEY_FILE に秘密鍵のパスを指定}
+              target: /run/tls/key.pem
+              read_only: true
+              bind:
+                  create_host_path: false
+
+networks:
+    venue:
+        ipam:
+            config:
+                - subnet: ${TLS_SUBNET:-172.30.248.0/28}

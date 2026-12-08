@@ -23,6 +23,6 @@ void createInertiaApp({
     // 配信を受けた props の差し替えと、繋ぎ直した後の取り直しは Inertia の live props に任せる。
     live: echo(),
     progress: {
-        color: '#F53003',
+        color: 'var(--color-action)',
     },
 });

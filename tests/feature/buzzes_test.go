@@ -29,13 +29,14 @@ func TestPressingAnOpenQuestionWins(t *testing.T) {
 	room, _ := createRoom(t, client.Context())
 	join(client, room, "たろう")
 
-	client.Get(room.PlayPath()).AssertOK().AssertInertia("Participant/Lobby").
+	client.Get(playPath(room)).AssertOK().AssertInertia("Participant/Lobby").
 		AssertProp("nickname", "たろう").
-		AssertProp("buzzUrl", room.BuzzPath()).
+		AssertProp("buzzUrl", urlFor(t, client, "buzzes.store", "code", room.JoinCode)).
+		AssertPropMissing("nextUrl").
 		AssertProp("questionNo", 1).
 		AssertProp("winner", nil)
 
-	assertScreen(t, press(client, room, 1).AssertRedirect(room.PlayPath()), 1, "たろう", true)
+	assertScreen(t, press(client, room, 1).AssertRedirect(playPath(room)), 1, "たろう", true)
 	assertWinner(t, client, room, 1, "たろう")
 }
 
@@ -82,7 +83,7 @@ func TestPressesThatShareNoLockStillLeaveExactlyOneWinner(t *testing.T) {
 	}
 
 	for questionNo := int64(1); questionNo <= simultaneousRounds; questionNo++ {
-		results := make([]buzz.Result, len(participants))
+		results := make([]bool, len(participants))
 		failures := make([]error, len(participants))
 		atOnce(len(participants), func(i int) {
 			results[i], failures[i] = buzz.NewDesk().Press(ctx, room, participants[i], questionNo)
@@ -93,13 +94,10 @@ func TestPressesThatShareNoLockStillLeaveExactlyOneWinner(t *testing.T) {
 			if failures[i] != nil {
 				t.Fatalf("question %d: press %d: %v", questionNo, i, failures[i])
 			}
-			if result.State.Winner == nil {
-				t.Fatalf("question %d: press %d came back without a winner", questionNo, i)
-			}
-			if result.Accepted != (result.State.Winner.ID == participants[i].ID) {
-				t.Fatalf("question %d: press %d accepted = %v, but the winner is %q", questionNo, i, result.Accepted, result.State.Winner.Nickname)
-			}
-			if result.Accepted {
+			if result {
+				if winnerOf(t, client, room, questionNo) != participants[i].Nickname {
+					t.Fatal("accepted press does not match the stored winner")
+				}
 				accepted++
 			}
 		}
@@ -120,7 +118,7 @@ func TestAPressAfterTheWinnerIsDecidedDoesNotChangeTheWinner(t *testing.T) {
 
 	press(client, room, 1)
 
-	assertScreen(t, press(late, room, 1).AssertRedirect(room.PlayPath()), 1, "たろう", false)
+	assertScreen(t, press(late, room, 1).AssertRedirect(playPath(room)), 1, "たろう", false)
 	assertWinner(t, client, room, 1, "たろう")
 }
 
@@ -134,7 +132,7 @@ func TestALatePressForThePreviousQuestionIsNotAccepted(t *testing.T) {
 	press(client, room, 1)
 	advance(t, client, room, 1)
 
-	assertScreen(t, press(late, room, 1).AssertRedirect(room.PlayPath()), 2, "", false)
+	assertScreen(t, press(late, room, 1).AssertRedirect(playPath(room)), 2, "", false)
 	assertScreen(t, press(client, room, 1), 2, "", false)
 	assertWinner(t, client, room, 2, "")
 
@@ -186,8 +184,8 @@ func TestADeviceThatHasNotJoinedCannotPress(t *testing.T) {
 	other, _ := createRoom(t, client.Context())
 	join(client, other, "よその人")
 
-	press(client, room, 1).AssertRedirect(room.JoinPath()).AssertInertia("Participant/Join")
-	press(client.NewBrowser(), room, 1).AssertRedirect(room.JoinPath())
+	press(client, room, 1).AssertRedirect(joinPath(room)).AssertInertia("Participant/Join")
+	press(client.NewBrowser(), room, 1).AssertRedirect(joinPath(room))
 	assertWinner(t, client, room, 1, "")
 }
 
@@ -219,7 +217,7 @@ func TestAPressWithoutAValidQuestionNumberIsRejected(t *testing.T) {
 	join(client, room, "たろう")
 
 	for _, sent := range []url.Values{{}, {"question_no": {""}}, {"question_no": {"0"}}, {"question_no": {"-1"}}, {"question_no": {"abc"}}} {
-		client.From(room.PlayPath()).Post(room.BuzzPath(), sent).
+		client.From(playPath(room)).Post(buzzPath(room), sent).
 			AssertRedirectBackWithErrors("question_no")
 	}
 	assertWinner(t, client, room, 1, "")
@@ -235,7 +233,7 @@ func TestATimeSentByTheDeviceDoesNotDecideTheWinner(t *testing.T) {
 	press(client, room, 1)
 
 	claimsToBeEarlier := url.Values{"question_no": {"1"}, "pressed_at": {"0"}, "timestamp": {"0"}}
-	assertScreen(t, late.From(room.PlayPath()).Post(room.BuzzPath(), claimsToBeEarlier), 1, "たろう", false)
+	assertScreen(t, late.From(playPath(room)).Post(buzzPath(room), claimsToBeEarlier), 1, "たろう", false)
 	assertWinner(t, client, room, 1, "たろう")
 }
 
@@ -252,14 +250,14 @@ func TestReloadingShowsTheCurrentQuestionAndWinner(t *testing.T) {
 
 	press(client, room, 1)
 
-	assertScreen(t, client.Get(room.PlayPath()), 1, "たろう", true)
-	assertScreen(t, loser.Get(room.PlayPath()), 1, "たろう", false)
+	assertScreen(t, client.Get(playPath(room)), 1, "たろう", true)
+	assertScreen(t, loser.Get(playPath(room)), 1, "たろう", false)
 	host.Get("/host/"+token).AssertProp("questionNo", 1).AssertProp("winner", "たろう")
 
 	advance(t, client, room, 1)
 
-	assertScreen(t, client.Get(room.PlayPath()), 2, "", false)
-	assertScreen(t, loser.Get(room.PlayPath()), 2, "", false)
+	assertScreen(t, client.Get(playPath(room)), 2, "", false)
+	assertScreen(t, loser.Get(playPath(room)), 2, "", false)
 	host.Get("/host/"+token).AssertProp("questionNo", 2).AssertProp("winner", nil)
 }
 
@@ -271,18 +269,18 @@ func TestAdvancingFromAQuestionTheRoomHasLeftChangesNothing(t *testing.T) {
 	advance(t, client, room, 1)
 	press(client, room, 2)
 
-	state, err := services.From(client.Context()).Buzz.Advance(client.Context(), room, 1)
+	advanced, err := services.From(client.Context()).Buzz.Advance(client.Context(), room, 1)
 	if err != nil {
 		t.Fatalf("advance: %v", err)
 	}
-	if state.QuestionNo != 2 || state.Winner == nil || state.Winner.Nickname != "たろう" {
-		t.Fatalf("state after a stale advance = %+v, want question 2 won by たろう", state)
+	if advanced {
+		t.Fatal("stale advance changed the room")
 	}
 	assertWinner(t, client, room, 2, "たろう")
 }
 
 func press(client *laraveltest.Client, room models.Room, no int64) *webtest.Response {
-	return client.From(room.PlayPath()).Post(room.BuzzPath(), questionNo(no))
+	return client.From(playPath(room)).Post(buzzPath(room), questionNo(no))
 }
 
 func questionNo(no int64) url.Values {
@@ -293,12 +291,12 @@ func questionNo(no int64) url.Values {
 func advance(t *testing.T, client *laraveltest.Client, room models.Room, from int64) {
 	t.Helper()
 
-	state, err := services.From(client.Context()).Buzz.Advance(client.Context(), room, from)
+	advanced, err := services.From(client.Context()).Buzz.Advance(client.Context(), room, from)
 	if err != nil {
 		t.Fatalf("advance: %v", err)
 	}
-	if state.QuestionNo != from+1 || state.Winner != nil {
-		t.Fatalf("state after advancing from %d = %+v, want question %d without a winner", from, state, from+1)
+	if !advanced {
+		t.Fatal("question did not advance")
 	}
 }
 
@@ -324,7 +322,7 @@ func atOnce(n int, do func(i int)) {
 func joinDirectly(t *testing.T, client *laraveltest.Client, room models.Room, name string) models.Participant {
 	t.Helper()
 
-	participant, err := models.JoinRoom(client.Context(), room, name)
+	participant, _, err := models.JoinRoom(client.Context(), room, name, name)
 	if err != nil {
 		t.Fatalf("join: %v", err)
 	}

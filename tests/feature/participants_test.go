@@ -19,8 +19,10 @@ func TestTheJoinLinkAsksForANickname(t *testing.T) {
 	client := tests.New(t)
 	room, _ := createRoom(t, client.Context())
 
-	client.Get(room.JoinPath()).AssertOK().AssertInertia("Participant/Join").
+	client.Get(joinPath(room)).AssertOK().AssertInertia("Participant/Join").
 		AssertProp("joinCode", room.JoinCode).
+		AssertProp("joinUrl", urlFor(t, client, "participants.store", "code", room.JoinCode)).
+		AssertPropMissing("nextUrl").
 		AssertProp("nicknameMaxLength", models.NicknameMaxLength)
 }
 
@@ -50,7 +52,7 @@ func TestTheJoinCodeLeadsToTheNicknameScreen(t *testing.T) {
 	room, _ := createRoom(t, client.Context())
 
 	client.From("/").Post("/join", url.Values{"code": {room.JoinCode}}).
-		AssertRedirect(room.JoinPath()).
+		AssertRedirect(joinPath(room)).
 		AssertOK().AssertInertia("Participant/Join")
 }
 
@@ -70,7 +72,7 @@ func TestReopeningOnTheSameDeviceReturnsToTheSameParticipant(t *testing.T) {
 	room, _ := createRoom(t, client.Context())
 	join(client, room, "たろう")
 
-	client.Get(room.JoinPath()).
+	client.Get(joinPath(room)).
 		AssertRedirect("/play/"+room.JoinCode).
 		AssertInertia("Participant/Lobby").AssertProp("nickname", "たろう")
 	client.Get("/play/"+room.JoinCode).AssertOK().AssertProp("nickname", "たろう")
@@ -85,7 +87,7 @@ func TestTheWaitingScreenSendsADeviceThatHasNotJoinedToTheNicknameScreen(t *test
 	join(client, room, "たろう")
 
 	client.NewBrowser().Get("/play/" + room.JoinCode).
-		AssertRedirect(room.JoinPath()).
+		AssertRedirect(joinPath(room)).
 		AssertInertia("Participant/Join")
 }
 
@@ -98,7 +100,7 @@ func TestADeviceWhoseParticipantIsGoneJoinsAgain(t *testing.T) {
 		t.Fatalf("delete participants: %v", err)
 	}
 
-	client.Get("/play/" + room.JoinCode).AssertRedirect(room.JoinPath())
+	client.Get("/play/" + room.JoinCode).AssertRedirect(joinPath(room))
 	join(client, room, "たろう").AssertRedirect("/play/"+room.JoinCode).AssertProp("nickname", "たろう")
 }
 
@@ -108,7 +110,7 @@ func TestOneDeviceCanJoinTwoRooms(t *testing.T) {
 	b, _ := createRoom(t, client.Context())
 
 	join(client, a, "たろう")
-	client.Get(b.JoinPath()).AssertOK().AssertInertia("Participant/Join")
+	client.Get(joinPath(b)).AssertOK().AssertInertia("Participant/Join")
 	join(client, b, "じろう")
 
 	client.Get("/play/"+a.JoinCode).AssertProp("nickname", "たろう")
@@ -127,7 +129,7 @@ func TestAnEmptyNicknameIsRejected(t *testing.T) {
 	room, _ := createRoom(t, client.Context())
 
 	for _, blank := range []string{"", "   ", "　"} {
-		client.From(room.JoinPath()).Post(room.JoinPath(), nickname(blank)).
+		client.From(joinPath(room)).Post(joinPath(room), nickname(blank)).
 			AssertRedirectBackWithErrors("nickname")
 	}
 	client.AssertDatabaseCount("participants", 0)
@@ -138,7 +140,7 @@ func TestANicknameMayBeTwelveCharactersButNoLonger(t *testing.T) {
 	room, _ := createRoom(t, client.Context())
 	longest := strings.Repeat("😀", models.NicknameMaxLength)
 
-	client.From(room.JoinPath()).Post(room.JoinPath(), nickname(longest+"😀")).
+	client.From(joinPath(room)).Post(joinPath(room), nickname(longest+"😀")).
 		AssertRedirectBackWithErrors("nickname").
 		AssertInvalidMessage("nickname", "12文字まで")
 	client.AssertDatabaseCount("participants", 0)
@@ -152,10 +154,10 @@ func TestANicknameTakenInTheRoomIsRejected(t *testing.T) {
 	join(client, room, "たろう")
 
 	late := client.NewBrowser()
-	late.From(room.JoinPath()).Post(room.JoinPath(), nickname(" たろう ")).
+	late.From(joinPath(room)).Post(joinPath(room), nickname(" たろう ")).
 		AssertRedirectBackWithErrors("nickname").
 		AssertInvalidMessage("nickname", "この名前は使われています")
-	late.Get("/play/" + room.JoinCode).AssertRedirect(room.JoinPath())
+	late.Get("/play/" + room.JoinCode).AssertRedirect(joinPath(room))
 	client.AssertDatabaseCount("participants", 1)
 
 	join(late, room, "じろう").AssertProp("nickname", "じろう")
@@ -174,10 +176,10 @@ func TestJoiningARoomTwiceWithTheSameNicknameKeepsOne(t *testing.T) {
 	client := tests.New(t)
 	room, _ := createRoom(t, client.Context())
 
-	if _, err := models.JoinRoom(client.Context(), room, "たろう"); err != nil {
+	if _, _, err := models.JoinRoom(client.Context(), room, "たろう", "first"); err != nil {
 		t.Fatalf("first join: %v", err)
 	}
-	if _, err := models.JoinRoom(client.Context(), room, "たろう"); !errors.Is(err, models.ErrNicknameTaken) {
+	if _, _, err := models.JoinRoom(client.Context(), room, "たろう", "second"); !errors.Is(err, models.ErrNicknameTaken) {
 		t.Fatalf("second join = %v, want ErrNicknameTaken", err)
 	}
 	client.AssertDatabaseCount("participants", 1)
@@ -212,7 +214,7 @@ func TestAParticipantCannotReachTheHostScreen(t *testing.T) {
 }
 
 func join(client *laraveltest.Client, room models.Room, name string) *webtest.Response {
-	return client.From(room.JoinPath()).Post(room.JoinPath(), nickname(name))
+	return client.From(joinPath(room)).Post(joinPath(room), nickname(name))
 }
 
 func nickname(name string) url.Values {

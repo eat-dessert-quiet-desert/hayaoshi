@@ -18,7 +18,9 @@ const STEPS = [
     'go:fmt',
     'go:vet',
     'test:go',
+    'go:vuln',
     'docker:build',
+    'test:browser',
 ];
 
 const commandLines = (rel: string) =>

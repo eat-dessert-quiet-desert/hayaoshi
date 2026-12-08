@@ -17,6 +17,7 @@
         "test": "vp test run",
         "test:shell": "VITEST_SHELL=1 vp test run --project shell",
         "test:go": "bash scripts/with-lock.sh go test ./...",
+        "go:vuln": "bash scripts/with-lock.sh go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...",
         "go:vet": "bash scripts/with-lock.sh go vet ./...",
         "go:fmt": "bash scripts/gofmt-check.sh",
         "docker:build": "docker build --quiet .",
@@ -26,7 +27,8 @@
         "wt:setup": "bash scripts/worktree/setup.sh",
         "wt:rm": "bash scripts/worktree/remove.sh",
         "wt:prune": "bash scripts/worktree/prune.sh",
-        "prepare": "husky"
+        "prepare": "husky",
+        "test:browser": "bash scripts/docker/browser-test.sh"
     },
     "dependencies": {
         "@inertiajs/react": "^3.11.0",
@@ -51,6 +53,7 @@
         "concurrently": "^10.1.0",
         "husky": "9.1.7",
         "laravel-vite-plugin": "^3.2.0",
+        "playwright": "1.65.2",
         "unbash": "6.0.5",
         "vite-plus": "1.9.0"
     },
