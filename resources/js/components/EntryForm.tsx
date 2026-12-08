@@ -25,7 +25,8 @@ export default function EntryForm({ action, name, label, submit, maxLength, digi
         <Form action={action} method="post" disableWhileProcessing className="flex w-full max-w-sm flex-col gap-4">
             {({ errors, processing, clearErrors }) => {
                 const error = errors[name];
-                const invalid = tooLong || error !== undefined;
+                const reason = tooLong ? `${maxLength}文字まで` : error;
+                const invalid = reason !== undefined;
 
                 return (
                     <>
@@ -53,8 +54,12 @@ export default function EntryForm({ action, name, label, submit, maxLength, digi
                                 error === undefined ? '' : 'animate-shake'
                             }`}
                         />
-                        <p id={errorId} role="alert" className="sr-only">
-                            {error}
+                        <p
+                            id={errorId}
+                            role="alert"
+                            className="-mt-2 min-h-6 text-center text-base font-bold text-red-400"
+                        >
+                            {reason}
                         </p>
                         <button
                             type="submit"
