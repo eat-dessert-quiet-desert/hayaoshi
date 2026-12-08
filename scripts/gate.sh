@@ -13,6 +13,7 @@
 #   A: types:check → check → build   … tsc・Vite Plus の lint と fmt（型情報つき）・Vite のビルド
 #   B: test → test:shell              … node の層と、フック・このスクリプトをシェルごと起こす層
 #   C: lockfile → go:fmt → go:vet → test:go … Go の層。lockfile は誰とも競合しないので先頭に置く
+#   D: docker:build                    … Dockerfile がイメージを作れること（Docker が起きている必要がある）
 #
 # ## 落ちたときの出し方
 #
@@ -66,7 +67,7 @@ LOGDIR=$(mktemp -d "${TMPDIR:-/tmp}/hayaoshi-gate.XXXXXX")
 STARTED=$(date +%s)
 . scripts/lib/gate-step.sh
 
-echo "品質ゲート（3レーン並列）"
+echo "品質ゲート（4レーン並列）"
 
 # 各レーンを自分のプロセスグループで起こす（set -m）。止めるときに pnpm → node → vitest のワーカーまでまとめて止めるため。
 # set -m の下では背景のジョブの標準入力が端末のままなので、</dev/null で起こす（端末を読むと止まる）。
@@ -100,6 +101,14 @@ lanes="$lanes $!"
   step go:fmt pnpm run go:fmt || rc=1
   step go:vet pnpm run go:vet || rc=1
   step test:go pnpm run test:go || rc=1
+  exit $rc
+) </dev/null &
+lanes="$lanes $!"
+
+(
+  guard_lane
+  rc=0
+  step docker:build pnpm run docker:build || rc=1
   exit $rc
 ) </dev/null &
 lanes="$lanes $!"

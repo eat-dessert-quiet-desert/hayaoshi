@@ -19,6 +19,7 @@
         "test:go": "bash scripts/with-lock.sh go test ./...",
         "go:vet": "bash scripts/with-lock.sh go vet ./...",
         "go:fmt": "bash scripts/gofmt-check.sh",
+        "docker:build": "docker build --quiet .",
         "gate": "bash scripts/gate.sh",
         "env:init": "bash scripts/worktree/env-init.sh",
         "wt:new": "bash scripts/worktree/create.sh",

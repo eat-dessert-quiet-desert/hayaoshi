@@ -29,6 +29,16 @@ updates:
               update-types: [major, minor, patch]
               exclude-patterns: ['go.laravel.com']
 
+    # Dockerfile の土台のイメージ。作れるかは品質ゲートの docker:build が確かめる。
+    # golang は go.mod の go 行、node は .nvmrc と同じメジャーに保つ（上げるときは一緒に上げる）。
+    - package-ecosystem: docker
+      directory: /
+      schedule:
+          interval: monthly
+      groups:
+          docker:
+              patterns: ['*']
+
     # actions は commit SHA で固定しているので、知らせてもらわないと古いまま残る。
     - package-ecosystem: github-actions
       directory: /

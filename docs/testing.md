@@ -55,8 +55,10 @@
 | A      | types:check → check → build          | 画面（TypeScript）。check は型情報つきの lint と fmt |
 | B      | test → test:shell                    | 道具のテストの層                                    |
 | C      | lockfile → go:fmt → go:vet → test:go | アプリ（Go）。lockfile は誰とも競合しない           |
+| D      | docker:build                         | `Dockerfile` がイメージを作れること。起こして確かめるところまではしない |
 
 - 最初に Node のメジャー版を `.nvmrc` と比べ、違えば工程を起こす前に落ちる。Go の版は `go.mod` の `go` 行で、足りなければ `GOTOOLCHAIN=auto` が取ってくる。
+- `docker:build` は Docker のデーモンが要る。手元で起きていなければその工程だけ落ちる（CI のランナーには入っている）。イメージに名前を付けないので、残るのはビルドのキャッシュだけ。
 - 手元ではゲート全体を、ほかの worktree の重い工程と同じ列に並ばせる（理由は `worktree.md`）。
 - 先に落ちた工程で打ち切らず、落ちた工程のログだけをまとめて出す。
 - テストのワーカーは手元 4 本・CI は絞らない。
