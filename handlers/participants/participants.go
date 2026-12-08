@@ -15,9 +15,9 @@ import (
 )
 
 const (
-	nicknameRequired = "ニックネームを入れてください"
-	nicknameTooLong  = "ニックネームが長すぎます"
-	nicknameTaken    = "そのニックネームは使われています"
+	nicknameRequired = "名前を入れてください"
+	nicknameTooLong  = ":max文字まで"
+	nicknameTaken    = "この名前は使われています"
 )
 
 func Create(r *web.Request) *web.Response {

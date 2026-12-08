@@ -60,7 +60,8 @@ func TestAnUnknownOrEmptyJoinCodeIsRejected(t *testing.T) {
 
 	for _, code := range []string{"", "   ", unusedJoinCode(room), token} {
 		client.From("/").Post("/join", url.Values{"code": {code}}).
-			AssertRedirectBackWithErrors("code")
+			AssertRedirectBackWithErrors("code").
+			AssertInvalidMessage("code", "参加コードが見つかりません")
 	}
 }
 
@@ -138,7 +139,8 @@ func TestANicknameMayBeTwelveCharactersButNoLonger(t *testing.T) {
 	longest := strings.Repeat("😀", models.NicknameMaxLength)
 
 	client.From(room.JoinPath()).Post(room.JoinPath(), nickname(longest+"😀")).
-		AssertRedirectBackWithErrors("nickname")
+		AssertRedirectBackWithErrors("nickname").
+		AssertInvalidMessage("nickname", "12文字まで")
 	client.AssertDatabaseCount("participants", 0)
 
 	join(client, room, longest).AssertProp("nickname", longest)
@@ -151,7 +153,8 @@ func TestANicknameTakenInTheRoomIsRejected(t *testing.T) {
 
 	late := client.NewBrowser()
 	late.From(room.JoinPath()).Post(room.JoinPath(), nickname(" たろう ")).
-		AssertRedirectBackWithErrors("nickname")
+		AssertRedirectBackWithErrors("nickname").
+		AssertInvalidMessage("nickname", "この名前は使われています")
 	late.Get("/play/" + room.JoinCode).AssertRedirect(room.JoinPath())
 	client.AssertDatabaseCount("participants", 1)
 
