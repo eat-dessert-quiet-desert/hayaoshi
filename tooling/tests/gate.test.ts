@@ -8,7 +8,18 @@ import { describe, expect, it } from 'vite-plus/test';
 import { readSource, REPO_ROOT, trackedTextFiles } from '../testing/sources.ts';
 
 /** ゲートが回す工程。CI と手元で同じ。足すときは scripts/gate.sh とここを一緒に直す。 */
-const STEPS = ['types:check', 'check', 'build', 'test', 'test:shell', 'lockfile', 'go:fmt', 'go:vet', 'test:go'];
+const STEPS = [
+    'types:check',
+    'check',
+    'build',
+    'test',
+    'test:shell',
+    'lockfile',
+    'go:fmt',
+    'go:vet',
+    'test:go',
+    'docker:build',
+];
 
 const commandLines = (rel: string) =>
     readSource(rel)

@@ -12,7 +12,24 @@ hayaoshi は、集まりで各自のスマホを早押しボタンにするサ�
 | WebSocket のサーバー | `pnpm dev`（`go run . reverb:start`） | Reverb 互換。全員の画面へ受付の結果を送る                 |
 | Vite               | `pnpm dev`                 | 画面（React）の dev サーバー                                         |
 
-DB は SQLite（`storage/database.sqlite`）。Docker で動かす形は別の issue で足す。
+DB は SQLite（`storage/database.sqlite`）。
+
+### Docker で動かす形
+
+`docker compose up --build` で、上の3つ（Vite を除く）が同じイメージから起きる。置き場は根の `Dockerfile`・`compose.yaml`・`scripts/docker/entrypoint.sh`。
+
+| サービス  | 中身                                   | 公開ポート（`.env` から）        |
+| --------- | -------------------------------------- | -------------------------------- |
+| `migrate` | `migrate --force`。起動のたびに1回流れて終わり、ほかの3つはその完了を待つ | —             |
+| `app`     | アプリ                                 | `SERVER_PORT`（無ければ 8000）   |
+| `queue`   | `queue:work`                           | —                                |
+| `reverb`  | `reverb:start`                         | `REVERB_SERVER_PORT`（無ければ 8080） |
+
+- **イメージ。** 画面のビルド（Node）→ バイナリのビルド（Go）→ 動かすだけの Alpine、の3段。画面の資産はバイナリに埋め込まれないので `public/build/` を隣に置く。
+- **データ。** ボリューム `data`（コンテナの `/data`）に SQLite のファイルを置く。コンテナを作り直しても残り、`docker compose down -v` で消える。
+- **秘密。** `APP_KEY` と `REVERB_APP_SECRET` はイメージにも `.env` にも頼らず、最初の起動で入口のスクリプトが作って同じボリュームに残す（DB の中のセッションと鍵が同じ寿命になる）。
+- **プロジェクト名。** `compose.yaml` に `name:` を書かず、`-p` も使わない。作業場所のディレクトリ名で決まるので、worktree ごとにコンテナとボリュームが分かれる（`worktree.md`）。
+- **`APP_ENV=production`。** `APP_URL` のホストへの要求にだけ応える。スマホから入るときは `.env` の `APP_URL` をこのマシンの LAN のアドレスにする。
 
 ## 層の地図
 
