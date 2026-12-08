@@ -11,4 +11,15 @@
         'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
     --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
+
+    --animate-shake: shake 0.3s ease-in-out;
+
+    @keyframes shake {
+        25% {
+            transform: translateX(-8px);
+        }
+        75% {
+            transform: translateX(8px);
+        }
+    }
 }

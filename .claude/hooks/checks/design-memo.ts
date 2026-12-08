@@ -1,8 +1,8 @@
 /**
  * 重い判断（新しい依存・新しいテーブル・新しい層）を含む PR を、設計メモへのリンク無しで作らせない。
  *
- * なぜ要るか: 重い判断は、設計メモを issue にコメントしてから実装する（docs/design-memo.md）。
- * 調べて選んだ跡は issue のコメントにしか残らないので、PR 本文にそのリンク（`#issuecomment-`）があるかだけを見る。
+ * なぜ要るか: 重い判断は、設計メモを issue にコメントしてから、人の承認を待たずに実装する（docs/design-memo.md）。
+ * 人が後から判断を追える跡は issue のコメントにしか残らないので、PR 本文にそのリンク（`#issuecomment-`）があるかだけを見る。
  * 画面・汎用処理など、機械で線を引けない対象は skill `start` の手順と PR テンプレートの節が持つ（ここでは見ない）。
  *
  * **重い判断の線はここの1箇所が持つ**（`heavyChanges`）。変えるときは docs/design-memo.md の表と tooling/tests/agent/design-memo.* を一緒に直す。
@@ -233,8 +233,8 @@ function reason(changes: HeavyChanges): string {
     ].filter((s) => s !== '');
     return (
         `この PR は重い判断（${found.join('、')}）を含むのに、本文に設計メモへのリンク（issue コメントの URL。` +
-        '`#issuecomment-` を含むもの）が無い。issue に `## 設計メモ` をコメントし、' +
-        'PR 本文の「設計メモ」の節にそのリンクを書いて作り直す（手順は docs/design-memo.md）。'
+        '`#issuecomment-` を含むもの）が無い。issue に `## 設計メモ` をコメントし（承認は待たない）、' +
+        'PR 本文の「設計メモ」の節にそのコメントのリンクを書いて作り直す（手順は docs/design-memo.md）。'
     );
 }
 
