@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/models"
+	"app/services/buzz"
 )
 
 const (
@@ -20,7 +21,7 @@ const (
 )
 
 func Create(r *web.Request) *web.Response {
-	room, _, joined, err := roomAndParticipant(r)
+	room, _, joined, err := Current(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -35,7 +36,7 @@ func Create(r *web.Request) *web.Response {
 }
 
 func Store(r *web.Request) *web.Response {
-	room, _, joined, err := roomAndParticipant(r)
+	room, _, joined, err := Current(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -72,7 +73,7 @@ func Store(r *web.Request) *web.Response {
 }
 
 func Show(r *web.Request) *web.Response {
-	room, participant, joined, err := roomAndParticipant(r)
+	room, participant, joined, err := Current(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -80,13 +81,29 @@ func Show(r *web.Request) *web.Response {
 		return web.RedirectRoute("participants.create", "code", room.JoinCode)
 	}
 
-	return inertia.Render("Participant/Lobby", inertia.Props{
-		"nickname": participant.Nickname,
-	})
+	state, err := buzz.Current(r, room.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	props := inertia.Props{
+		"nickname":   participant.Nickname,
+		"buzzUrl":    room.BuzzPath(),
+		"questionNo": state.QuestionNo,
+		"winner":     nil,
+		"won":        false,
+	}
+	if state.Winner != nil {
+		props["winner"] = state.Winner.Nickname
+		props["won"] = state.Winner.ID == participant.ID
+	}
+
+	return inertia.Render("Participant/Lobby", props)
 }
 
+// Current returns the room named in the URL and the participant this device joined it as.
 // A session that points at a missing participant counts as not joined, so the device can enter a nickname again...
-func roomAndParticipant(r *web.Request) (models.Room, models.Participant, bool, error) {
+func Current(r *web.Request) (models.Room, models.Participant, bool, error) {
 	room, err := models.FindRoomByJoinCode(r, r.PathValue("code"))
 	if err != nil {
 		return models.Room{}, models.Participant{}, false, err
