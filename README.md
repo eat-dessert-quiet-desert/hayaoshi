@@ -15,7 +15,7 @@
 
 ## 手元で動かす
 
-要るもの: Go 1.27 以上（`go.mod`）、Node 24（`.nvmrc`）、pnpm（`package.json` の `packageManager`）。
+要るもの: Go 1.27 以上（`go.mod`）、Node 26（`.nvmrc`）、pnpm（`package.json` の `packageManager`）。
 
 ```bash
 pnpm install

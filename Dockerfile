@@ -3,11 +3,11 @@
 # 起こし方は compose.yaml（アプリ・キューのワーカー・WebSocket のサーバーが同じイメージを使う）。
 
 # 画面。Vite のビルド結果はバイナリに埋め込まれないので、最後の段で public/build/ として隣に置く（docs/laravel-go.md）。
-# pnpm は package.json の packageManager の版を corepack が入れる。
-FROM node:24-bookworm-slim AS assets
+FROM node:26-bookworm-slim AS assets
 WORKDIR /src
-RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+# Node 26 では Corepack が同梱されないので、packageManager で指定した pnpm を入れる。
+RUN npm install --global "$(node -p "require('./package.json').packageManager")"
 # prepare（husky）は git のフックを入れるだけなので流さない。
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile --ignore-scripts
