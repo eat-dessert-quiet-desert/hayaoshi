@@ -29,6 +29,8 @@
 - **待受ポート。** アプリは `SERVER_HOST`・`SERVER_PORT`（既定 127.0.0.1:8000）、WebSocket は `REVERB_SERVER_HOST`・`REVERB_SERVER_PORT`（既定 0.0.0.0:8080）、画面が繋ぐ先は `REVERB_HOST`・`REVERB_PORT`。worktree ごとの割り当ては `worktree.md`。
 - **アプリの鍵。** `go run . key:generate` は `.env` の `APP_KEY` に直接書く（`--show` は値を画面に出すので使わない）。
 - **画面の資産。** Vite のビルド結果はバイナリに埋め込まれない。本番の形では `public/build/` を一緒に置く。
+- **production のホストの検査。** `APP_ENV=production`（未設定も同じ）では、`APP_URL` のホスト以外への要求に 400 を返す（`/up` は別）。Docker で動かす形はこれに当たる（`architecture.md`）。
+- **配信の設定と秘密。** `BROADCAST_CONNECTION=reverb` で `REVERB_APP_KEY`・`REVERB_APP_SECRET` が空だと、アプリの設定を読むコマンド（`key:generate` も）が起きずに終わる。`reverb:start` は `REVERB_APP_ID` も要る。
 - **マイグレーション。** Go の関数で書き、前にしか進めない（戻す関数を持たない）。直すときは新しいマイグレーションを足す。
 - **リスナーの登録。** `listeners.All` に足し忘れても何も言わずに動かない。足したら発火するテストを書く。
 - **テストの応答の型。** `client.Get`・`client.Post` が返すのは `laraveltest` ではなく `go.laravel.com/webtest` の `*webtest.Response`。テストの補助関数の戻り値に書くときはこちらを import する。

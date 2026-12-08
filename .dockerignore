@@ -1,0 +1,27 @@
+# イメージに入れないもの。秘密（.env*）と手元の DB は、ビルドの文脈にも渡さない。
+.env*
+!.env.example
+/storage/*.sqlite
+/storage/*.sqlite-*
+
+# 履歴・依存・ビルドの出力（イメージの中で入れ直し、作り直す）
+/.git/
+/node_modules/
+/.vite/
+/public/build/
+/public/hot
+/bootstrap/ssr/
+/storage/framework/air/
+/storage/framework/air-queue/
+/app
+
+# 作業用の場所と、別ブランチの丸ごとの写し（worktree）
+/scratch/
+/personal-notes/
+/.claude/
+/.codex/
+/.agents/
+/.playwright-mcp/
+/.github/
+/.husky/
+/docs/

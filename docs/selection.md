@@ -14,6 +14,7 @@
 | 参加者の端末の見分け（開き直しても同じ参加者） | Laravel Go のセッション（`r.Session()`） | `web` グループに最初から入っていて、参加者の ID を置くだけで足りる。自前の Cookie やトークンを作らない | 無操作で切れるのが困る長い集まりが出た（参加者ごとの推測できない値を長寿命の Cookie に持つ） | #4 |
 | ニックネーム・参加コードの検証 | Laravel Go の `r.Validate`・`rule.Required`・`rule.Max`（文字で数える）・`model.Unique`、DB の一意の索引 | 前後の空白の除去（`TrimStrings`）も含めて標準で足りる。同時の重複は索引が止める | 大文字小文字・全角半角の違いだけの名前も重複にしたくなった（正規化した列を足す） | #4 |
 | 走査テストの構文解析・モジュール解決 | `@typescript/typescript6` | 型検査に使う `tsc` を更新しても、テストは従来のコンパイラ API を使える | 型検査用の TypeScript が必要な API を安定版として提供したとき | [#11](https://github.com/sandglass-works/hayaoshi/pull/11#issuecomment-7474829465) |
+| コンテナの土台のイメージ | 公式の `node`（画面のビルド）・`golang`（バイナリのビルド）・`alpine`（動かす段） | SQLite のドライバーが Go だけで書かれていて cgo が要らず、動かす段は静的なバイナリと `public/` だけで済む。入口のスクリプトにシェルが要るので distroless にしない | 入口のスクリプトが要らなくなった（distroless にできる） | #8 |
 
 ## 自作を続けるもの
 
@@ -23,3 +24,4 @@
 | 走査テストのファイルの集め方・import の読み方 | `tooling/testing/sources.ts`・`tooling/testing/ts-project.ts` | TypeScript の API だけで足りる                                                                                                          | 走査テストが遅くなった             | 雛形       |
 | worktree をまたぐ重い工程の排他               | `scripts/lib/single-run.sh`                           | macOS に `flock(1)` が無く、`mkdir` は POSIX でアトミック。bash と標準のコマンドだけで済む                                             | Linux だけで回すようになった       | 雛形       |
 | 参加コード（6 桁の数字）                     | `models/room.go`                                      | `crypto/rand` で引き、一意制約に当たったら引き直すだけで数行                                                                           | 部屋が増えて引き直しが続く（寿命を持たせるか桁を増やす） | #3 |
+| Docker で動かす形の秘密（`APP_KEY`・`REVERB_APP_SECRET`）の用意 | `scripts/docker/entrypoint.sh` | 最初の起動で作って DB と同じボリュームに残す、十数行のシェル。鍵は `key:generate --show`、もう一方は `/dev/urandom`。イメージにも `.env` にも秘密を置かずに `docker compose up` だけで動く | 本番に置く（秘密を外の仕組みから渡す） | #8 |

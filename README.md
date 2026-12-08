@@ -24,7 +24,22 @@ go run . migrate       # storage/database.sqlite を作る
 pnpm dev               # アプリ・キュー・Vite（http://localhost:8000）
 ```
 
-手元で全工程を確かめるなら `pnpm gate`（型・lint・ビルド・テスト・`go vet`・`gofmt` を CI と同じ順で回す。任意で、PR では CI が必ず回す）。
+手元で全工程を確かめるなら `pnpm gate`（型・lint・ビルド・テスト・`go vet`・`gofmt`・Docker のイメージのビルドを CI と同じ順で回す。任意で、PR では CI が必ず回す）。
+
+## Docker で動かす
+
+要るもの: Docker（Compose 付き）だけ。
+
+```bash
+docker compose up --build     # http://localhost:8000
+docker compose down           # 止める。部屋のデータは残る
+docker compose down -v        # データごと消す
+```
+
+アプリ・キューのワーカー・WebSocket のサーバーが起き、SQLite のファイルはボリュームに残る。アプリの鍵は最初の起動で作られるので、`.env` は無くても動く。
+
+- **ポートを変える。** `.env` の `SERVER_PORT`（アプリ）と `REVERB_SERVER_PORT`（WebSocket）が公開ポートになる。無ければ 8000 と 8080。
+- **スマホから入る。** `.env` の `APP_URL` を、このマシンの LAN のアドレス（例 `http://192.168.0.10:8000`）にして起こし直し、司会者もそのアドレスで開く。QR コードは開いたアドレスで作られる。`APP_URL` に書いたホスト以外からの要求には応えない。
 
 ## 開発の決まり
 
