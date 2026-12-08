@@ -3,11 +3,13 @@ import { renderSVG } from 'uqr';
 interface Props {
     joinCode: string;
     joinUrl: string;
+    nicknames: string[];
 }
 
-export default function Lobby({ joinCode, joinUrl }: Props) {
+export default function Lobby({ joinCode, joinUrl, nicknames }: Props) {
     const qr = `data:image/svg+xml;utf8,${encodeURIComponent(renderSVG(joinUrl, { ecc: 'M', border: 2 }))}`;
     const site = new URL(joinUrl).host;
+    const empty = nicknames.length === 0;
 
     return (
         <main className="flex min-h-dvh flex-col bg-slate-900 text-white">
@@ -21,12 +23,42 @@ export default function Lobby({ joinCode, joinUrl }: Props) {
                 </span>
             </header>
 
-            <section className="flex flex-1 items-center justify-center p-8">
+            <section
+                className={`flex flex-1 flex-col items-center gap-8 p-8 ${empty ? 'justify-center' : 'lg:flex-row lg:items-start'}`}
+            >
                 <img
                     src={qr}
                     alt={joinUrl}
-                    className="aspect-square w-full max-w-[min(80vw,60vh)] rounded-3xl bg-white p-4"
+                    className={`aspect-square w-full rounded-3xl bg-white p-4 ${
+                        empty ? 'max-w-[min(80vw,60vh)]' : 'max-w-[min(60vw,40vh)] lg:max-w-[min(35vw,60vh)]'
+                    }`}
                 />
+
+                {!empty && (
+                    <div className="flex w-full flex-1 flex-col gap-6">
+                        <p
+                            aria-label={`参加者 ${nicknames.length} 人`}
+                            className="flex items-center gap-3 self-center rounded-full bg-slate-800 px-6 py-2 text-4xl font-black tabular-nums lg:self-start"
+                        >
+                            <svg viewBox="0 0 24 24" aria-hidden="true" className="size-9" fill="currentColor">
+                                <circle cx="12" cy="8" r="4.5" />
+                                <path d="M3.5 21a8.5 8.5 0 0 1 17 0z" />
+                            </svg>
+                            {nicknames.length}
+                        </p>
+
+                        <ul className="flex flex-wrap justify-center gap-3 lg:justify-start">
+                            {nicknames.map((nickname) => (
+                                <li
+                                    key={nickname}
+                                    className="rounded-xl bg-slate-700 px-5 py-2 text-2xl font-bold break-all sm:text-3xl"
+                                >
+                                    {nickname}
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                )}
             </section>
         </main>
     );

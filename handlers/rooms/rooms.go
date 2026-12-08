@@ -23,8 +23,14 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	nicknames, err := room.Nicknames(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	return inertia.Render("Host/Lobby", inertia.Props{
-		"joinCode": room.JoinCode,
-		"joinUrl":  urls.To(r, room.JoinPath()),
+		"joinCode":  room.JoinCode,
+		"joinUrl":   urls.To(r, room.JoinPath()),
+		"nicknames": nicknames,
 	})
 }
