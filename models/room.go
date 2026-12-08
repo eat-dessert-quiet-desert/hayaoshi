@@ -25,6 +25,8 @@ type Room struct {
 	ID            int64     `json:"id"`
 	JoinCode      string    `json:"join_code"`
 	HostTokenHash string    `json:"-"`
+	QuestionNo    int64     `json:"question_no" db:",default"`
+	WinnerID      *int64    `json:"winner_id"`
 	CreatedAt     time.Time `json:"created_at"`
 	UpdatedAt     time.Time `json:"updated_at"`
 }
@@ -60,6 +62,14 @@ func FindRoomByJoinCode(ctx context.Context, code string) (Room, error) {
 
 func (r Room) JoinPath() string {
 	return "/join/" + r.JoinCode
+}
+
+func (r Room) PlayPath() string {
+	return "/play/" + r.JoinCode
+}
+
+func (r Room) BuzzPath() string {
+	return r.PlayPath() + "/buzzes"
 }
 
 func newJoinCode() string {

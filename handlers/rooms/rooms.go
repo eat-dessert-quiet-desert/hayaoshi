@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/web"
 
 	"app/models"
+	"app/services/buzz"
 )
 
 func Store(r *web.Request) *web.Response {
@@ -28,9 +29,21 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	state, err := buzz.Current(r, room.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	var winner *string
+	if state.Winner != nil {
+		winner = &state.Winner.Nickname
+	}
+
 	return inertia.Render("Host/Lobby", inertia.Props{
-		"joinCode":  room.JoinCode,
-		"joinUrl":   urls.To(r, room.JoinPath()),
-		"nicknames": nicknames,
+		"joinCode":   room.JoinCode,
+		"joinUrl":    urls.To(r, room.JoinPath()),
+		"nicknames":  nicknames,
+		"questionNo": state.QuestionNo,
+		"winner":     winner,
 	})
 }

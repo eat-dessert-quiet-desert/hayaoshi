@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"app/handlers/buzzes"
 	"app/handlers/home"
 	"app/handlers/joincodes"
 	"app/handlers/participants"
@@ -22,6 +23,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Get("/join/{code}", participants.Create).Name("participants.create")
 	route.Post("/join/{code}", participants.Store).Name("participants.store")
 	route.Get("/play/{code}", participants.Show).Name("participants.show")
+	route.Post("/play/{code}/buzzes", buzzes.Store).Name("buzzes.store")
 
 	route.Fallback(func(*web.Request) *web.Response {
 		return web.Abort(http.StatusNotFound)

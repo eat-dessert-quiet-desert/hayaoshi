@@ -35,3 +35,8 @@
 - **`AssertInertia` は画面のファイルも見る。** `resources/js/pages/` に同じ名前のファイルが無いと落ちる。ハンドラーとテストだけ先に書くと、画面を置くまで通らない。
 - **文字数の数え方。** `rule.Max` は文字列を Unicode の文字（コードポイント）で数える。HTML の `maxlength` は UTF-16 の単位で数える（絵文字は2）ので、入力欄に `maxlength` を付けると上限が食い違い、貼り付けも黙って切られる。画面では `Array.from(値).length` で数えて見た目で知らせる。
 - **入力の空白。** 全角の空白も含めて前後の空白は `TrimStrings` が除き、空になった値は `ConvertEmptyStrings` が `nil` にする。空白だけの入力は `rule.Required` で落ちる。
+- **テストは1本のトランザクションの中。** `RefreshDatabase` のテストでは、リクエストも `client.Context()` も同じトランザクションを使い、文は1つずつ流れる。ゴルーチンから並行に呼んでも、1文だけの処理はエラーにならず順番に流れる（`-race` でも通る）。ゴルーチンの中で `db.Transaction` を呼ぶと、同じ `ctx` のままでは `db.ErrSavepointOpen` で落ちる（`go doc go.laravel.com/db.Concurrent` は、ゴルーチンには `db.Concurrent(ctx)` を渡せと書いている。こちらは試していない）。
+- **同時のリクエストを DB で本当に競わせるテスト。** 上の理由で、`tests.New` では競わない。`tests.NewWithoutSharedTransaction`（`RefreshDatabase` を外し、テストごとの一時ファイルの SQLite に `client.Command("migrate --force")`）を使うと、リクエストごとに接続プールの別の接続を使う。`NewBrowser()` で作った端末ごとのクライアントは、ゴルーチンから同時に `Post` してよい。
+- **ゴルーチンの中でアサーションを呼ばない。** `AssertOK`・`Prop` などは失敗するとテストを止める（`t.Fatal` と同じで、テストのゴルーチンの外から呼べない）。ゴルーチンでは応答を集めるだけにし、待ち合わせた後で確かめる。
+- **列を足すマイグレーション。** SQLite は外部キーつきの列を足せないので、`schema.Alter` がテーブルを作り直す（行と索引は残る）。列名が相手のテーブル名と合わない外部キーは `.Nullable().References("participants")` の順で書く（`References` の後に列の修飾は付けられない）。
+- **数値の入力。** `int64` のフィールドに数字でない値・空の値が来ると、型の検査がその項目の検証エラーにする（`integer` のルールは要らない）。
