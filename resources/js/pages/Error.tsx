@@ -1,21 +1,25 @@
+import { Link } from '@inertiajs/react';
+
 interface Props {
-    error: {
-        status: number;
-        message: string;
-    };
+    error: { status: number };
+}
+
+function heading(status: number) {
+    if (status === 404) return 'ページが見つかりません';
+    if (status === 403) return 'このページを開けません';
+    if (status >= 500) return 'サービスを利用できません';
+    return 'リクエストを完了できません';
 }
 
 export default function Error({ error }: Props) {
     return (
-        <>
-            <div className="flex min-h-screen items-center justify-center bg-white px-6 text-[#1b1b18]">
-                <main className="flex items-center gap-4 text-[#706f6c]">
-                    <span className="border-r border-[#1b1b18]/10 pr-4 text-lg font-medium text-[#1b1b18]">
-                        {error.status}
-                    </span>
-                    <p className="text-sm">{error.message}</p>
-                </main>
-            </div>
-        </>
+        <main className="grid min-h-dvh place-content-center justify-items-center gap-5 bg-canvas p-6 text-center text-on-canvas">
+            <p className="font-mono tabular-nums">{error.status}</p>
+            <h1 className="text-3xl font-bold">{heading(error.status)}</h1>
+            {error.status >= 500 && <p>少し時間をおいて、もう一度開いてください。</p>}
+            <Link href="/" className="control-primary">
+                参加コードの入力へ
+            </Link>
+        </main>
     );
 }

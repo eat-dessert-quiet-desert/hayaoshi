@@ -15,25 +15,30 @@ const NicknameMaxLength = 12
 var ErrNicknameTaken = errors.New("nickname is taken in this room")
 
 type Participant struct {
-	ID        int64     `json:"id"`
-	RoomID    int64     `json:"room_id"`
-	Nickname  string    `json:"nickname"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID           int64     `json:"id"`
+	RoomID       int64     `json:"room_id"`
+	Nickname     string    `json:"nickname"`
+	AdmissionKey *string   `json:"-"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
 }
 
-func JoinRoom(ctx context.Context, room Room, nickname string) (Participant, error) {
-	participant := Participant{RoomID: room.ID, Nickname: nickname}
+func JoinRoom(ctx context.Context, room Room, nickname, key string) (Participant, bool, error) {
+	participant := Participant{RoomID: room.ID, Nickname: nickname, AdmissionKey: &key}
 
 	err := model.Create(ctx, &participant)
-	if db.IsUniqueViolation(err) {
-		return Participant{}, ErrNicknameTaken
+	if err == nil {
+		return participant, true, nil
 	}
-	if err != nil {
-		return Participant{}, fmt.Errorf("join room: %w", err)
+	if !db.IsUniqueViolation(err) {
+		return Participant{}, false, fmt.Errorf("join room: %w", err)
 	}
 
-	return participant, nil
+	existing, err := model.Query[Participant]().WhereEq("room_id", room.ID).WhereEq("admission_key", key).First(ctx)
+	if db.IsNotFound(err) {
+		return Participant{}, false, ErrNicknameTaken
+	}
+	return existing, false, err
 }
 
 func FindParticipantInRoom(ctx context.Context, room Room, id int64) (Participant, error) {

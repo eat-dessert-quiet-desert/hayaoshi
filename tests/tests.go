@@ -37,6 +37,7 @@ func NewWithoutSharedTransaction(t testing.TB) *laraveltest.Client {
 
 func env(databaseURL string) map[string]string {
 	return map[string]string{
+		"APP_URL":              "http://example.com",
 		"APP_ENV":              "testing",
 		"APP_DEBUG":            "true",
 		"BCRYPT_ROUNDS":        "4",

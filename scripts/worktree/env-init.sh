@@ -4,7 +4,7 @@
 #
 #   本体のクローン: `.env` が無ければ `.env.example` から作る。ポートは雛形の既定値（8000・8080）のまま
 #   worktree:       `.env` が無ければ本体の `.env`（無ければ `.env.example`）を写し、待受ポートをこの worktree の分に差し替える
-#   どちらも:       APP_KEY が空なら `go run . key:generate` で書き込む（値は画面に出ない）
+#   どちらも:       APP_KEY が空なら `go run . key:generate --show` で生成し、ほかの更新と一緒に保存する（値は画面に出ない）
 #                   WebSocket の資格情報（REVERB_APP_ID・REVERB_APP_KEY・REVERB_APP_SECRET）が空なら乱数で埋める
 #                   BROADCAST_CONNECTION が雛形の昔の既定（log）のままなら reverb に直す
 #
@@ -30,37 +30,32 @@ ROOT=$(cd "${1:-$PWD}" && pwd -P) || exit 2
 ROOT=$(git -C "$ROOT" rev-parse --show-toplevel) || exit 2
 ENV="$ROOT/.env"
 
-# `.env` の1つのキーを書き換える（無ければ末尾に足す）。値は出さない。権限は元のファイルのまま。
-env_set() {
-  local key="$1" value="$2" tmp
-  tmp=$(mktemp) || return 1
-  awk -v k="$key" -v v="$value" '
-    index($0, k "=") == 1 { if (!done) print k "=" v; done = 1; next }
-    { print }
-    END { if (!done) print k "=" v }
-  ' "$ENV" >"$tmp" && cat "$tmp" >"$ENV"
-  rm -f "$tmp"
-}
+# 同じ設定の初期化と、ほかの worktree のポート予約を一続きで扱う。
+. "$HERE/../lib/single-run.sh"
+single_run_lock hayaoshi-worktree-ports >&2 || exit 1
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
 
-if [ ! -e "$ENV" ]; then
-  src="$ROOT/.env.example"
-  if wt_is_linked "$ROOT"; then
-    main=$(wt_main_root "$ROOT") || exit 1
-    [ -f "$main/.env" ] && src="$main/.env"
-  fi
-  [ -f "$src" ] || {
-    say "${src} が無い"
-    exit 1
-  }
-  cp "$src" "$ENV" || exit 1
-  chmod 600 "$ENV"
-  if [ "$src" = "$ROOT/.env.example" ]; then say ".env.example から .env を作った"; else say "本体の .env を写した"; fi
+linked=""
+if wt_is_linked "$ROOT"; then
+  linked=1
+  main=$(wt_main_root "$ROOT") || exit 1
 fi
 
-if wt_is_linked "$ROOT"; then
-  main=$(wt_main_root "$ROOT") || exit 1
-  app=$(wt_env_get "$ENV" SERVER_PORT)
-  reverb=$(wt_env_get "$ENV" REVERB_SERVER_PORT)
+source_file="$ENV"
+if [ ! -e "$ENV" ]; then
+  source_file="$ROOT/.env.example"
+  if [ -n "$linked" ] && [ -f "$main/.env" ]; then source_file="$main/.env"; fi
+  [ -f "$source_file" ] || { say "${source_file} が無い"; exit 1; }
+fi
+
+changes=""
+set_key() { changes+="$1=$2"$'\n'; }
+
+if [ -n "$linked" ]; then
+  app=$(wt_env_get "$source_file" SERVER_PORT)
+  reverb=$(wt_env_get "$source_file" REVERB_SERVER_PORT)
   used=" $(wt_used_ports "$main" "$ROOT" | tr '\n' ' ') "
   keep=""
   case "$app" in '' | *[!0-9]*) ;; *)
@@ -77,41 +72,77 @@ if wt_is_linked "$ROOT"; then
     }
     app=$((WT_APP_PORT_BASE + offset))
     reverb=$((WT_REVERB_PORT_BASE + offset))
-    env_set SERVER_PORT "$app" || exit 1
-    env_set APP_URL "http://localhost:$app" || exit 1
-    env_set REVERB_SERVER_PORT "$reverb" || exit 1
-    env_set REVERB_PORT "$reverb" || exit 1
+    set_key SERVER_PORT "$app"
+    set_key APP_URL "http://localhost:$app"
+    set_key REVERB_SERVER_PORT "$reverb"
+    set_key REVERB_PORT "$reverb"
   fi
-  say "待受ポート: アプリ ${app}・WebSocket ${reverb}"
 fi
 
-# WebSocket のサーバー（`go run . reverb:start`）は、資格情報が1つでも空だと起きない。手元だけで使う値なので
-# 乱数で足りる（アプリと WebSocket のサーバーが同じ `.env` を読む）。本体の `.env` を写した worktree は本体と同じ値になる。
+needs_value() {
+  ! grep -q "^$1=" "$source_file" || grep -Eq "^$1=(\"\"|'')?\$" "$source_file"
+}
+
 for key in REVERB_APP_ID REVERB_APP_KEY REVERB_APP_SECRET; do
-  if ! grep -q "^${key}=" "$ENV" || grep -Eq "^${key}=(\"\"|'')?\$" "$ENV"; then
-    value=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n') && [ -n "$value" ] && env_set "$key" "$value" || {
+  if needs_value "$key"; then
+    value=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n') && [ -n "$value" ] || {
       say "${key} を作れなかった"
       exit 1
     }
-    say "${key} を作った"
+    set_key "$key" "$value"
   fi
 done
 
-# 画面は部屋のチャンネルを購読して勝者を受け取る。`log`（雛形の昔の既定）のままだと購読が 403 で断られ、
-# 再読み込みするまで何も出ない。
-if grep -q '^BROADCAST_CONNECTION=log$' "$ENV"; then
-  env_set BROADCAST_CONNECTION reverb || exit 1
-  say "BROADCAST_CONNECTION を log から reverb に直した"
+if grep -q '^BROADCAST_CONNECTION=log$' "$source_file"; then
+  set_key BROADCAST_CONNECTION reverb
 fi
 
-if ! grep -q '^APP_KEY=..*' "$ENV"; then
+if needs_value APP_KEY; then
   if [ "${ENV_INIT_SKIP_KEY:-}" = "1" ]; then
     say "APP_KEY が空（ENV_INIT_SKIP_KEY=1 なので作らなかった）"
-  elif (cd "$ROOT" && go run . key:generate) >/dev/null 2>&1; then
-    say "APP_KEY を作った"
   else
-    say "APP_KEY を作れなかった。中で \`go run . key:generate\` を流す"
-    exit 1
+    # 鍵の長さは雛形または元の設定の暗号方式に合わせる。変更途中の設定を Go に書かせない。
+    cipher=$(wt_env_get "$source_file" APP_CIPHER) || exit 1
+    value=$(cd "$ROOT" && APP_CIPHER="${APP_CIPHER:-$cipher}" BROADCAST_CONNECTION=log go run . key:generate --show 2>/dev/null) && [ -n "$value" ] || {
+      say "APP_KEY を作れなかった。設定を確かめて env:init をやり直す"
+      exit 1
+    }
+    set_key APP_KEY "$value"
   fi
 fi
+
+if [ -n "$changes" ] || [ "$source_file" != "$ENV" ]; then
+  tmp=$(mktemp "${ENV}.tmp.XXXXXX") || exit 1
+  trap 'rm -f "$tmp"; single_run_release' EXIT
+  # 秘密を含む差分は引数に載せない。同一ディレクトリで変換を終え、最後の rename でまとめて公開する。
+  printf '%s' "$changes" | awk '
+    FILENAME == "-" {
+      key = substr($0, 1, index($0, "=") - 1)
+      updates[key] = $0
+      keys[++count] = key
+      next
+    }
+    {
+      key = substr($0, 1, index($0, "=") - 1)
+      if (key in updates) {
+        if (!written[key]++) print updates[key]
+      } else print
+    }
+    END {
+      for (i = 1; i <= count; i++) if (!written[keys[i]]) print updates[keys[i]]
+    }
+  ' - "$source_file" >"$tmp" || exit 1
+  if [ "$source_file" = "$ENV" ]; then
+    # stat は GNU と BSD で書式の指定が異なる。
+    mode=$(stat -c '%a' "$ENV" 2>/dev/null) || mode=$(stat -f '%Lp' "$ENV") || exit 1
+    chmod "$mode" "$tmp" || exit 1
+  fi
+  mv -f "$tmp" "$ENV" || exit 1
+
+  if [ "$source_file" != "$ENV" ]; then
+    if [ "$source_file" = "$ROOT/.env.example" ]; then say ".env.example から .env を作った"; else say "本体の .env を写した"; fi
+  fi
+  if [[ $changes == *BROADCAST_CONNECTION=reverb* ]]; then say "BROADCAST_CONNECTION を log から reverb に直した"; fi
+fi
+if [ -n "$linked" ]; then say "待受ポート: アプリ ${app}・WebSocket ${reverb}"; fi
 exit 0

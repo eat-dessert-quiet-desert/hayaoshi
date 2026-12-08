@@ -3,7 +3,7 @@
  *
  * **このリポジトリ自身には当てない。** 毎回、一時ディレクトリに origin（bare）と本体のクローンを作り、cwd をそこに置く
  * （判定を間違えたスクリプトが、テストを走らせている worktree を消しうる）。GitHub には繋がない。
- * `pnpm` は husky の代わりに `.husky/_/post-merge` を作るだけの偽物、`go` は `key:generate` で APP_KEY を埋めるだけの偽物、
+ * `pnpm` は husky の代わりに `.husky/_/post-merge` を作るだけの偽物、`go` は `key:generate --show` で鍵を返すだけの偽物、
  * `gh` は PR の一覧を返すだけの偽物を PATH に差し込む。
  * ロックの置き場（TMPDIR）も一時ディレクトリにして、手元で走っている本物のゲートと取り合わない。
  */
@@ -16,6 +16,7 @@ import {
     readFileSync,
     realpathSync,
     rmSync,
+    statSync,
     writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -46,13 +47,15 @@ writeFileSync(
     ].join('\n'),
 );
 chmodSync(join(BIN, 'pnpm'), 0o755);
-// `go run . key:generate` の代わり（空の APP_KEY を埋める）。ほかの go のコマンドは何もしない。
+// `go run . key:generate --show` の代わり（ダミーの鍵を返す）。ほかの go のコマンドは何もしない。
 writeFileSync(
     join(BIN, 'go'),
     [
         '#!/bin/sh',
-        '[ "$1 $2 $3" = "run . key:generate" ] || exit 0',
-        "perl -pi -e 's/^APP_KEY=$/APP_KEY=generated-by-fake-go/' .env",
+        '[ "$1 $2 $3 ${4:-}" = "run . key:generate --show" ] || exit 0',
+        '[ -z "${FAIL_KEY:-}" ] || exit 1',
+        '[ -z "${KEY_CALLS:-}" ] || { echo called >> "$KEY_CALLS"; sleep 1.2; }',
+        'echo generated-by-fake-go',
         '',
     ].join('\n'),
 );
@@ -132,6 +135,21 @@ const wt = (script: string, cwd: string, args: string[] = [], opts: Parameters<t
 const lib = (cwd: string, fn: string, ...args: string[]) =>
     sh(cwd, ['-c', `. "$0"; ${fn} "$@"`, join(SCRIPTS, 'lib.sh'), ...args]).stdout.trim();
 
+function initPair(main: string, a: string, b: string, env: Record<string, string>) {
+    return sh(
+        main,
+        [
+            '-c',
+            'bash "$1" "$2" & first=$!; bash "$1" "$3" & second=$!; wait "$first" && wait "$second"',
+            'sh',
+            join(SCRIPTS, 'env-init.sh'),
+            a,
+            b,
+        ],
+        { env },
+    );
+}
+
 writeFileSync(join(BASE, 'none.json'), JSON.stringify({ data: { repository: {} } }));
 /** マージ済みの PR の一覧を返すように偽の gh を仕込む。 */
 function mergedPrs(prs: { branch: string; oid: string }[]) {
@@ -201,6 +219,7 @@ describe('作る（create.sh・setup.sh）', { timeout: 15_000 }, () => {
         const path = r.stdout.trim();
         const env = () => readFileSync(join(path, '.env'), 'utf8');
         expect(env()).toContain(`APP_KEY=${SECRET}\n`);
+        expect(statSync(join(path, '.env')).mode & 0o777).toBe(0o600);
         const app = Number(/^SERVER_PORT=(\d+)$/m.exec(env())?.[1]);
         expect(app).toBeGreaterThanOrEqual(8100);
         expect(app).toBeLessThan(8200);
@@ -225,6 +244,81 @@ describe('作る（create.sh・setup.sh）', { timeout: 15_000 }, () => {
         expect(port(first)).toBeDefined();
         expect(port(second)).toBeDefined();
         expect(port(second)).not.toBe(port(first));
+    });
+
+    it('同時に初期化した worktree はアプリと WebSocket の別の組を予約する', () => {
+        const { main, dir } = repo();
+        const a = addWorktree(main, 'chore/16-a', '16-a');
+        const b = addWorktree(main, 'chore/17-b', '17-b');
+        // 候補を選んでから保存する間に、もう一方にも同じ候補を調べさせる。
+        const bin = join(dir, 'slow-bin');
+        mkdirSync(bin);
+        writeFileSync(join(bin, 'lsof'), '#!/bin/sh\nsleep 0.2\nexit 1\n', { mode: 0o755 });
+        const r = initPair(main, a, b, { PATH: `${bin}:${BIN}:${process.env['PATH'] ?? ''}` });
+        expect(r.status, r.stderr).toBe(0);
+        expect(r.stdout + r.stderr).not.toContain(SECRET);
+        const [one, two] = [a, b].map((path) => {
+            const env = readFileSync(join(path, '.env'), 'utf8');
+            const app = Number(/^SERVER_PORT=(\d+)$/m.exec(env)?.[1]);
+            expect(env).toContain(`REVERB_SERVER_PORT=${String(app + 200)}\n`);
+            return app;
+        });
+        expect(one).not.toBe(two);
+    });
+
+    it.each(['awk', 'mv'])('%s が失敗したら元の設定と権限を保ち、次の worktree が予約できる', (command) => {
+        const { main, dir } = repo();
+        const a = addWorktree(main, 'chore/16-a', '16-a');
+        const b = addWorktree(main, 'chore/17-b', '17-b');
+        const envFile = join(a, '.env');
+        const before = EXAMPLE.replace('APP_KEY=', `APP_KEY=${SECRET}`);
+        writeFileSync(envFile, before, { mode: 0o600 });
+        const bin = join(dir, 'fail-bin');
+        mkdirSync(bin);
+        writeFileSync(join(bin, command), '#!/bin/sh\nexit 23\n', { mode: 0o755 });
+        const failed = wt('env-init.sh', a, [], { env: { PATH: `${bin}:${BIN}:${process.env['PATH'] ?? ''}` } });
+        expect(failed.status).not.toBe(0);
+        expect(failed.stdout + failed.stderr).not.toContain(SECRET);
+        expect(readFileSync(envFile, 'utf8')).toBe(before);
+        expect(statSync(envFile).mode & 0o777).toBe(0o600);
+        const candidate = lib(main, 'wt_pick_offset', main, b);
+        const next = wt('env-init.sh', b);
+        expect(next.status, next.stderr).toBe(0);
+        expect(readFileSync(join(b, '.env'), 'utf8')).toContain(`SERVER_PORT=${String(8100 + Number(candidate))}\n`);
+    });
+
+    it.each([0o400, 0o640])('保存に成功しても既存設定のアクセス権 %i を維持する', (mode) => {
+        const { main } = repo();
+        const file = join(main, '.env');
+        chmodSync(file, mode);
+        const r = wt('env-init.sh', main);
+        expect(r.status, r.stderr).toBe(0);
+        expect(statSync(file).mode & 0o777).toBe(mode);
+    });
+
+    it.each(['main', 'worktree'])('同じ %s に同時に初期化が入っても APP_KEY は1回だけ作る', (kind) => {
+        const { main, dir } = repo();
+        const root = kind === 'main' ? main : addWorktree(main, 'chore/16-a', '16-a');
+        writeFileSync(join(root, '.env'), EXAMPLE);
+        const calls = join(dir, 'calls');
+        const r = initPair(main, root, root, { KEY_CALLS: calls });
+        expect(r.status, r.stderr).toBe(0);
+        expect(readFileSync(calls, 'utf8')).toBe('called\n');
+        expect(readFileSync(join(root, '.env'), 'utf8')).toContain('APP_KEY=generated-by-fake-go');
+        expect(r.stdout + r.stderr).not.toContain('generated-by-fake-go');
+    });
+
+    it('APP_KEY の生成に失敗したら変更や新規の設定を残さない', () => {
+        const { main } = repo();
+        writeFileSync(join(main, '.env'), EXAMPLE);
+        const linked = addWorktree(main, 'chore/16-a', '16-a');
+        for (const root of [main, linked]) {
+            const r = wt('env-init.sh', root, [], { env: { FAIL_KEY: '1' } });
+            expect(r.status).toBe(1);
+            expect(r.stdout + r.stderr).not.toContain(SECRET);
+        }
+        expect(readFileSync(join(main, '.env'), 'utf8')).toBe(EXAMPLE);
+        expect(existsSync(join(linked, '.env'))).toBe(false);
     });
 
     it('本体に .env が無ければ雛形から作り、空の APP_KEY を作る', () => {

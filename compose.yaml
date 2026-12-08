@@ -23,6 +23,7 @@ x-app: &app
         APP_URL: ${APP_URL:-http://localhost:8000}
         LOG_CHANNEL: stderr
         SESSION_DRIVER: database
+        SESSION_ENCRYPT: 'true'
         CACHE_STORE: database
         QUEUE_CONNECTION: database
         BROADCAST_CONNECTION: reverb

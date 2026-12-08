@@ -8,7 +8,7 @@
 | ------------------------ | ------- | ------------------------------ |
 | フレームワーク           | v0.2.0  | `go.mod` の `go.laravel.com`   |
 | 雛形（`laravel/go`）     | v0.2.0  | 取り込んだ時点の版             |
-| Go                       | 1.27 以上 | `go.mod` の `go` 行（足りなければ `GOTOOLCHAIN=auto` が取ってくる） |
+| Go                       | 1.27.4 以上 | `go.mod` の `go` 行（足りなければ `GOTOOLCHAIN=auto` が取ってくる） |
 | 画面                     | Inertia v3・React 19・Tailwind v4・Vite Plus | `package.json` |
 
 雛形は `laravel new` を使わずに取り込んだ（npm → pnpm と SQLite への切り替えを最初に入れるため）。雛形のライセンスは `licenses/laravel-go-skeleton.md`。
@@ -44,7 +44,7 @@
 - **production のホストの検査。** `APP_ENV=production`（未設定も同じ）では、`APP_URL` のホスト以外への要求に 400 を返す（`/up` は別）。Docker で動かす形はこれに当たる（`architecture.md`）。
 - **配信の設定と秘密。** `BROADCAST_CONNECTION=reverb` で `REVERB_APP_KEY`・`REVERB_APP_SECRET` が空だと、アプリの設定を読むコマンド（`key:generate` も）が起きずに終わる。`reverb:start` は `REVERB_APP_ID` も要る。
 - **マイグレーション。** Go の関数で書き、前にしか進めない（戻す関数を持たない）。直すときは新しいマイグレーションを足す。
-- **リスナーの登録。** `listeners.All` に足し忘れても何も言わずに動かない。足したら発火するテストを書く。
+- **リスナーの登録。** 製品用のリスナーを追加するときは `bootstrap.Options` の `Listeners` に登録し、発火を検証する。
 - **テストの応答の型。** `client.Get`・`client.Post` が返すのは `laraveltest` ではなく `go.laravel.com/webtest` の `*webtest.Response`。テストの補助関数の戻り値に書くときはこちらを import する。
 - **`AssertInertia` は画面のファイルも見る。** `resources/js/pages/` に同じ名前のファイルが無いと落ちる。ハンドラーとテストだけ先に書くと、画面を置くまで通らない。
 - **文字数の数え方。** `rule.Max` は文字列を Unicode の文字（コードポイント）で数える。HTML の `maxlength` は UTF-16 の単位で数える（絵文字は2）ので、入力欄に `maxlength` を付けると上限が食い違い、貼り付けも黙って切られる。画面では `Array.from(値).length` で数えて見た目で知らせる。

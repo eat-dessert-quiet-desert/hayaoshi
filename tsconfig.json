@@ -28,7 +28,8 @@
         "vite.config.ts",
         ".claude/hooks/**/*.ts",
         "scripts/**/*.ts",
-        "tooling/**/*.ts"
+        "tooling/**/*.ts",
+        "tooling/**/*.tsx"
     ],
     "exclude": ["node_modules", ".claude/worktrees", "scratch", "public", "storage", "bootstrap/ssr", ".playwright-mcp"]
 }

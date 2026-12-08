@@ -1,18 +1,23 @@
 package participants
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"go.laravel.com/config"
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
+	"go.laravel.com/urls"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"app/events"
+	"app/handlers/rooms"
 	"app/models"
-	"app/services/buzz"
 )
 
 const (
@@ -30,7 +35,13 @@ func Create(r *web.Request) *web.Response {
 		return web.RedirectRoute("participants.show", "code", room.JoinCode)
 	}
 
+	joinURL, err := urls.Route(r, "participants.store", "code", room.JoinCode)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	return inertia.Render("Participant/Join", inertia.Props{
+		"joinUrl":           joinURL,
 		"joinCode":          room.JoinCode,
 		"nicknameMaxLength": models.NicknameMaxLength,
 	})
@@ -53,14 +64,13 @@ func Store(r *web.Request) *web.Response {
 			rule.Bail,
 			rule.Required.Message(nicknameRequired),
 			rule.Max(models.NicknameMaxLength).Message(nicknameTooLong),
-			model.Unique[models.Participant]().Where("room_id", room.ID).Message(nicknameTaken),
 		),
 	)
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	participant, err := models.JoinRoom(r, room, form.Nickname)
+	participant, created, err := models.JoinRoom(r, room, form.Nickname, admissionKey(r, room.ID))
 	if errors.Is(err, models.ErrNicknameTaken) {
 		return web.Invalid("nickname", nicknameTaken)
 	}
@@ -69,7 +79,9 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	r.Session().Put(sessionKey(room.ID), participant.ID)
-	events.Announce(r, events.ParticipantJoined{RoomID: room.ID, Nickname: participant.Nickname})
+	if created {
+		events.Announce(r, events.ParticipantJoined{RoomID: room.ID, Nickname: participant.Nickname})
+	}
 
 	return web.RedirectRoute("participants.show", "code", room.JoinCode)
 }
@@ -83,23 +95,15 @@ func Show(r *web.Request) *web.Response {
 		return web.RedirectRoute("participants.create", "code", room.JoinCode)
 	}
 
-	state, err := buzz.Current(r, room.ID)
+	buzzURL, err := urls.Route(r, "buzzes.store", "code", room.JoinCode)
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	var winner *string
-	if state.Winner != nil {
-		winner = &state.Winner.Nickname
-	}
-	changed := events.QuestionChanged{RoomID: room.ID}
-
-	return inertia.Render("Participant/Lobby", inertia.Props{
-		"nickname":   participant.Nickname,
-		"buzzUrl":    room.BuzzPath(),
-		"questionNo": inertia.Live(state.QuestionNo, changed),
-		"winner":     inertia.Live(winner, changed),
-	})
+	return inertia.Render("Participant/Lobby", rooms.QuestionProps(room, inertia.Props{
+		"nickname": participant.Nickname,
+		"buzzUrl":  buzzURL,
+	}))
 }
 
 // Current returns the room named in the URL and the participant this device joined it as.
@@ -138,4 +142,11 @@ func InRoom(r *web.Request, roomID int64) (bool, error) {
 
 func sessionKey(roomID int64) string {
 	return fmt.Sprintf("participants.%d", roomID)
+}
+
+// The session ID may survive an expired payload. Its CSRF token also identifies the current session lifetime.
+func admissionKey(r *web.Request, roomID int64) string {
+	mac := hmac.New(sha256.New, []byte(config.From(r).App.Key))
+	fmt.Fprintf(mac, "admission:%d:%s:%s", roomID, r.Session().ID(), r.Session().Token())
+	return hex.EncodeToString(mac.Sum(nil))
 }

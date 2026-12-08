@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"go.laravel.com/db"
-	"go.laravel.com/model"
 
 	"app/events"
 	"app/models"
@@ -17,157 +16,90 @@ import (
 
 var ErrOtherRoom = errors.New("buzz: participant belongs to another room")
 
-// announceTimeout caps how long the device that pressed waits for a WebSocket server that does not answer.
-// Publishing normally takes a few milliseconds.
 const announceTimeout = 2 * time.Second
 
-// State is what every screen of a room shows: the question being asked and who won it, if anyone has.
-type State struct {
-	QuestionNo int64
-	Winner     *models.Participant
+type roomLine struct {
+	sync.Mutex
+	users int
 }
 
-// Result reports whether this press became the winner, and the room's state right after it was handled.
-type Result struct {
-	Accepted bool
-	State    State
-}
-
-// Desk lines up the presses of each room. It only orders them within this process: the winner stays
-// single without it, because claiming a question is one conditional UPDATE.
 type Desk struct {
 	mu    sync.Mutex
-	rooms map[int64]*sync.Mutex
+	rooms map[int64]*roomLine
 }
 
 func NewDesk() *Desk {
-	return &Desk{rooms: map[int64]*sync.Mutex{}}
+	return &Desk{rooms: make(map[int64]*roomLine)}
 }
 
-// Press claims question questionNo of the room for the participant. A press for another question, or for
-// one that already has a winner, changes nothing and gets the current state back. The press that wins is
-// announced to every screen of the room.
-func (d *Desk) Press(ctx context.Context, room models.Room, participant models.Participant, questionNo int64) (Result, error) {
+// Press publishes the result of the conditional write after releasing the room's lock.
+func (d *Desk) Press(ctx context.Context, room models.Room, participant models.Participant, questionNo int64) (bool, error) {
 	if participant.RoomID != room.ID {
-		return Result{}, ErrOtherRoom
+		return false, ErrOtherRoom
 	}
-
-	result, err := d.claim(ctx, room, participant, questionNo)
-	if err != nil {
-		return Result{}, err
+	accepted, err := d.claim(ctx, room.ID, participant.ID, questionNo)
+	if accepted {
+		announce(ctx, events.QuestionChanged{RoomID: room.ID, QuestionNo: questionNo, Winner: &participant.Nickname})
 	}
-
-	if result.Accepted {
-		announce(ctx, room, result.State)
-	}
-
-	return result, nil
+	return accepted, err
 }
 
-func (d *Desk) claim(ctx context.Context, room models.Room, participant models.Participant, questionNo int64) (Result, error) {
-	defer d.line(room.ID)()
-
+func (d *Desk) claim(ctx context.Context, roomID, participantID, questionNo int64) (bool, error) {
+	defer d.line(roomID)()
 	claimed, err := db.Table("rooms").
-		WhereEq("id", room.ID).
+		WhereEq("id", roomID).
 		WhereEq("question_no", questionNo).
 		WhereNull("winner_id").
-		Update(ctx, db.Values{"winner_id": participant.ID})
+		Update(ctx, db.Values{"winner_id": participantID})
 	if err != nil {
-		return Result{}, fmt.Errorf("press: %w", err)
+		return false, fmt.Errorf("press: %w", err)
 	}
-
-	state, err := Current(ctx, room.ID)
-	if err != nil {
-		return Result{}, err
-	}
-
-	return Result{Accepted: claimed == 1, State: state}, nil
+	return claimed == 1, nil
 }
 
-// Advance moves the room from question fromQuestionNo to the next one and clears the winner. It stands in
-// the same line as the presses, and does nothing when the room has already left fromQuestionNo. A move to
-// the next question is announced to every screen of the room.
-func (d *Desk) Advance(ctx context.Context, room models.Room, fromQuestionNo int64) (State, error) {
-	advanced, state, err := d.moveOn(ctx, room, fromQuestionNo)
-	if err != nil {
-		return State{}, err
-	}
-
+func (d *Desk) Advance(ctx context.Context, room models.Room, from int64) (bool, error) {
+	advanced, err := d.moveOn(ctx, room.ID, from)
 	if advanced {
-		announce(ctx, room, state)
+		announce(ctx, events.QuestionChanged{RoomID: room.ID, QuestionNo: from + 1})
 	}
-
-	return state, nil
+	return advanced, err
 }
 
-func (d *Desk) moveOn(ctx context.Context, room models.Room, fromQuestionNo int64) (bool, State, error) {
-	defer d.line(room.ID)()
-
+func (d *Desk) moveOn(ctx context.Context, roomID, from int64) (bool, error) {
+	defer d.line(roomID)()
 	advanced, err := db.Table("rooms").
-		WhereEq("id", room.ID).
-		WhereEq("question_no", fromQuestionNo).
-		Update(ctx, db.Values{"question_no": fromQuestionNo + 1, "winner_id": nil})
+		WhereEq("id", roomID).
+		WhereEq("question_no", from).
+		Update(ctx, db.Values{"question_no": from + 1, "winner_id": nil})
 	if err != nil {
-		return false, State{}, fmt.Errorf("advance: %w", err)
+		return false, fmt.Errorf("advance: %w", err)
 	}
-
-	state, err := Current(ctx, room.ID)
-	if err != nil {
-		return false, State{}, err
-	}
-
-	return advanced == 1, state, nil
+	return advanced == 1, nil
 }
 
-// announce runs after the change is stored and outside the room's line, so a slow WebSocket server never
-// holds up the next press. Announcements may therefore arrive out of order: each one carries its question
-// number, and screens drop the ones older than what they show.
-func announce(ctx context.Context, room models.Room, state State) {
+func announce(ctx context.Context, change events.QuestionChanged) {
 	ctx, cancel := context.WithTimeout(ctx, announceTimeout)
 	defer cancel()
-
-	changed := events.QuestionChanged{RoomID: room.ID, QuestionNo: state.QuestionNo}
-	if state.Winner != nil {
-		changed.Winner = &state.Winner.Nickname
-	}
-
-	events.Announce(ctx, changed)
+	events.Announce(ctx, change)
 }
 
-// Current reads the room's question and winner from the database, so a reloaded screen and a restarted
-// process see the same thing.
-func Current(ctx context.Context, roomID int64) (State, error) {
-	room, err := model.Find[models.Room](ctx, roomID)
-	if err != nil {
-		return State{}, fmt.Errorf("current state: %w", err)
-	}
-
-	state := State{QuestionNo: room.QuestionNo}
-	if room.WinnerID == nil {
-		return state, nil
-	}
-
-	winner, err := model.Find[models.Participant](ctx, *room.WinnerID)
-	if err != nil {
-		return State{}, fmt.Errorf("current state: %w", err)
-	}
-	state.Winner = &winner
-
-	return state, nil
-}
-
-// line waits for the room's turn and returns the function that ends it. Locks are kept for the life of
-// the process: rooms have no end yet.
-func (d *Desk) line(roomID int64) (leave func()) {
+func (d *Desk) line(roomID int64) func() {
 	d.mu.Lock()
-	room, ok := d.rooms[roomID]
-	if !ok {
-		room = &sync.Mutex{}
+	room := d.rooms[roomID]
+	if room == nil {
+		room = &roomLine{}
 		d.rooms[roomID] = room
 	}
+	room.users++ // Includes waiters, so they always acquire the same lock.
 	d.mu.Unlock()
-
 	room.Lock()
-
-	return room.Unlock
+	return func() {
+		room.Unlock()
+		d.mu.Lock()
+		room.users--
+		if room.users == 0 {
+			delete(d.rooms, roomID)
+		}
+		d.mu.Unlock()
+	}
 }

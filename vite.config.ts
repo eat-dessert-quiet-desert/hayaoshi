@@ -78,6 +78,9 @@ export default defineConfig({
                 extends: true,
                 test: { name: 'node', include: ['**/*.test.ts'], exclude: [...TEST_EXCLUDE, '**/*.shell.test.ts'] },
             },
+            ...(process.env.BROWSER_TEST_URL
+                ? [{ extends: true, test: { name: 'browser', include: ['**/*.test.tsx'], exclude: TEST_EXCLUDE } }]
+                : []),
             ...(SHELL
                 ? [{ extends: true, test: { name: 'shell', include: ['**/*.shell.test.ts'], exclude: TEST_EXCLUDE } }]
                 : []),

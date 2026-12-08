@@ -1,5 +1,5 @@
 import { renderSVG } from 'uqr';
-import ConnectionLost from '../../components/ConnectionLost';
+import ConnectionLost, { useLobbyRefresh } from '../../components/ConnectionLost';
 import Crown from '../../components/Crown';
 import NextQuestion from '../../components/NextQuestion';
 import QuestionNumber from '../../components/QuestionNumber';
@@ -16,17 +16,24 @@ interface Props {
 
 export default function Lobby({ joinCode, joinUrl, nextUrl, nicknames, ...props }: Props) {
     const { questionNo, winner } = useNewestQuestion(props.questionNo, props.winner);
+    const connection = useLobbyRefresh('host');
     const qr = `data:image/svg+xml;utf8,${encodeURIComponent(renderSVG(joinUrl, { ecc: 'M', border: 4 }))}`;
     const site = new URL(joinUrl).host;
     const inviting = nicknames.length === 0 && winner === null;
 
     return (
-        <main className="flex h-dvh flex-col bg-slate-900 text-white">
-            <ConnectionLost />
+        <main className="flex h-dvh flex-col bg-canvas text-on-canvas">
+            <h1 className="sr-only">司会者の部屋</h1>
+            <ConnectionLost {...connection} />
+            <p
+                role="status"
+                aria-atomic="true"
+                className="sr-only"
+            >{`第${questionNo}問、${winner === null ? '受付中' : winner + 'の勝ち'}`}</p>
             <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
                 <section
                     aria-label="参加方法"
-                    className={`flex shrink-0 items-center justify-center gap-x-8 gap-y-3 bg-white px-5 pt-6 pb-4 text-slate-900 sm:flex-row lg:gap-16 ${
+                    className={`flex shrink-0 items-center justify-center gap-x-8 gap-y-3 bg-paper px-5 pt-6 pb-4 text-ink sm:flex-row lg:gap-16 ${
                         inviting ? 'flex-1 flex-col' : 'flex-wrap'
                     }`}
                 >
@@ -37,31 +44,27 @@ export default function Lobby({ joinCode, joinUrl, nextUrl, nicknames, ...props 
                             className={`aspect-square shrink-0 ${inviting ? 'w-[min(72vw,46dvh)]' : 'w-[min(34vw,26dvh)] lg:w-[min(22vw,32dvh)]'}`}
                         />
                     )}
-                    <div className="flex min-w-0 flex-col items-center gap-1">
-                        <span className="max-w-full text-center text-lg font-bold break-all text-slate-600 lg:text-3xl">
+                    <div className="flex min-w-0 max-w-full flex-col items-center gap-1">
+                        <span className="max-w-full text-center text-lg font-bold break-all text-on-paper-muted lg:text-3xl">
                             {site}
                         </span>
                         <p
-                            className={`font-mono leading-none font-black tracking-wide tabular-nums ${inviting || winner !== null ? 'text-[clamp(2.25rem,13vw,6rem)]' : 'text-[clamp(2rem,8vw,6rem)]'}`}
+                            className={`flex max-w-full flex-wrap justify-center gap-x-[0.25em] font-mono leading-none font-black tabular-nums ${inviting || winner !== null ? 'text-[clamp(2.25rem,13vw,6rem)]' : 'text-[clamp(2rem,8vw,6rem)]'}`}
                         >
                             <span className="sr-only">参加コード {joinCode.split('').join(' ')}</span>
-                            <span aria-hidden="true">
-                                {joinCode.slice(0, 3)}&nbsp;{joinCode.slice(3)}
-                            </span>
+                            <span aria-hidden="true">{joinCode.slice(0, 3)}</span>
+                            <span aria-hidden="true">{joinCode.slice(3)}</span>
                         </p>
                     </div>
                 </section>
 
                 {winner !== null && (
                     <section
-                        role="status"
-                        aria-label={`${winner} の勝ち`}
-                        className="flex flex-1 flex-col items-center justify-center gap-4 bg-emerald-700 p-6"
+                        aria-label="勝者"
+                        className="flex flex-1 flex-col items-center justify-center gap-4 bg-win p-6"
                     >
                         <Crown className="size-[min(28vw,24dvh)] shrink-0 text-amber-300 drop-shadow-lg" />
-                        <p className="max-w-full text-center text-5xl font-black break-all sm:text-8xl lg:text-9xl">
-                            {winner}
-                        </p>
+                        <p className="max-w-full text-center text-projection font-black break-all">{winner}</p>
                     </section>
                 )}
 
@@ -99,10 +102,10 @@ export default function Lobby({ joinCode, joinUrl, nextUrl, nicknames, ...props 
 
             <section
                 aria-label="問題の進行"
-                className="flex shrink-0 items-center justify-between gap-3 border-t border-slate-700 bg-slate-900 px-5 py-3 lg:px-10 lg:py-4"
+                className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-slate-700 bg-canvas px-[min(1.25rem,5vw)] py-3 lg:px-10 lg:py-4"
             >
                 <QuestionNumber questionNo={questionNo} />
-                <NextQuestion key={questionNo} action={nextUrl} questionNo={questionNo} />
+                <NextQuestion onFailure={connection.reportFailure} action={nextUrl} questionNo={questionNo} />
             </section>
         </main>
     );
