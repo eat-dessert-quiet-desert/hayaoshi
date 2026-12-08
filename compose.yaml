@@ -7,7 +7,14 @@
 # 秘密（APP_KEY・REVERB_APP_SECRET）は .env から渡さない。最初の起動で作り、ボリュームに残す（scripts/docker/entrypoint.sh）。
 
 x-app: &app
-    build: .
+    build:
+        context: .
+        # 画面に焼き込む、ブラウザから見た WebSocket の鍵と公開ポート。下の REVERB_APP_KEY・reverb の公開ポートと同じ値にする。
+        # 変えたら `--build` で作り直す。
+        args:
+            VITE_REVERB_APP_KEY: ${REVERB_APP_KEY:-hayaoshi}
+            VITE_REVERB_PORT: ${REVERB_SERVER_PORT:-8080}
+            VITE_REVERB_SCHEME: http
     environment:
         APP_NAME: hayaoshi
         APP_ENV: production
@@ -54,7 +61,8 @@ services:
 
     queue:
         <<: *service
-        command: [queue:work]
+        # 空いているワーカーがキューを見に行く間隔（既定は 3 秒）。参加者が入った配信はキューを通るので縮める。
+        command: [queue:work, --sleep=1]
 
     reverb:
         <<: *service
