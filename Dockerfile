@@ -4,7 +4,7 @@
 
 # 画面。Vite のビルド結果はバイナリに埋め込まれないので、最後の段で public/build/ として隣に置く（docs/laravel-go.md）。
 # pnpm は package.json の packageManager の版を corepack が入れる。
-FROM node:24-bookworm-slim AS assets
+FROM node:26-bookworm-slim AS assets
 WORKDIR /src
 RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
