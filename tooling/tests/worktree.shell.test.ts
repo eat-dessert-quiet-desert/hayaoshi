@@ -248,6 +248,43 @@ describe('作る（create.sh・setup.sh）', { timeout: 15_000 }, () => {
         expect(wt('env-init.sh', main).status).toBe(0);
     });
 
+    it('空の WebSocket の資格情報を値を出さずに埋め、やり直しても付け直さない', () => {
+        const { main } = repo();
+        const path = join(main, '.env');
+        writeFileSync(
+            path,
+            `${readFileSync(path, 'utf8')}REVERB_APP_ID=\nREVERB_APP_KEY=""\nREVERB_APP_SECRET="kept"\n`,
+        );
+        const r = wt('env-init.sh', main);
+        expect(r.status, r.stderr).toBe(0);
+        const env = readFileSync(path, 'utf8');
+        const id = /^REVERB_APP_ID=([0-9a-f]{32})$/m.exec(env)?.[1];
+        const key = /^REVERB_APP_KEY=([0-9a-f]{32})$/m.exec(env)?.[1];
+        expect(id).toBeDefined();
+        expect(key).toBeDefined();
+        expect(key).not.toBe(id);
+        expect(env).toContain('REVERB_APP_SECRET="kept"\n');
+        expect(r.stderr).not.toContain(id);
+        expect(r.stderr).not.toContain(key);
+        expect(wt('env-init.sh', main).status).toBe(0);
+        expect(readFileSync(path, 'utf8')).toBe(env);
+    });
+
+    it('BROADCAST_CONNECTION は log のときだけ reverb に直す', () => {
+        const { main } = repo();
+        const path = join(main, '.env');
+        const base = readFileSync(path, 'utf8');
+        writeFileSync(path, `${base}BROADCAST_CONNECTION=log\n`);
+        const r = wt('env-init.sh', main);
+        expect(r.status, r.stderr).toBe(0);
+        expect(readFileSync(path, 'utf8')).toContain('BROADCAST_CONNECTION=reverb\n');
+        expect(r.stderr).toContain('log から reverb に直した');
+
+        writeFileSync(path, `${base}BROADCAST_CONNECTION=discard\n`);
+        expect(wt('env-init.sh', main).status).toBe(0);
+        expect(readFileSync(path, 'utf8')).toContain('BROADCAST_CONNECTION=discard\n');
+    });
+
     it('同じ名前でもう一度呼ぶと、作り直さずに同じパスを返す（冪等）', () => {
         const { main } = repo();
         const first = wt('create.sh', main, ['chore-10-trial']);

@@ -1,21 +1,28 @@
 import { Form } from '@inertiajs/react';
+import ConnectionLost from '../../components/ConnectionLost';
 import Crown from '../../components/Crown';
+import { useNewestQuestion } from '../../question';
 
 interface Props {
     nickname: string;
     buzzUrl: string;
     questionNo: number;
     winner: string | null;
-    won: boolean;
 }
 
-export default function Lobby({ nickname, buzzUrl, questionNo, winner, won }: Props) {
+export default function Lobby({ nickname, buzzUrl, ...props }: Props) {
+    const { questionNo, winner } = useNewestQuestion(props.questionNo, props.winner);
+    // ニックネームは部屋の中で重複しないので、勝者が自分かどうかは名前で分かる。
+    const won = winner === nickname;
+
     return (
         <main
             className={`flex min-h-dvh flex-col items-center gap-6 px-6 py-6 text-white transition-colors ${
                 won ? 'bg-emerald-600' : 'bg-slate-900'
             }`}
         >
+            <ConnectionLost />
+
             <header className="flex w-full items-center justify-between gap-4 text-xl font-bold">
                 <span
                     aria-label={`第 ${questionNo} 問`}

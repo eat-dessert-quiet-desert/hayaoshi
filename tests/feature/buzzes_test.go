@@ -30,10 +30,10 @@ func TestPressingAnOpenQuestionWins(t *testing.T) {
 	join(client, room, "たろう")
 
 	client.Get(room.PlayPath()).AssertOK().AssertInertia("Participant/Lobby").
+		AssertProp("nickname", "たろう").
 		AssertProp("buzzUrl", room.BuzzPath()).
 		AssertProp("questionNo", 1).
-		AssertProp("winner", nil).
-		AssertProp("won", false)
+		AssertProp("winner", nil)
 
 	assertScreen(t, press(client, room, 1).AssertRedirect(room.PlayPath()), 1, "たろう", true)
 	assertWinner(t, client, room, 1, "たろう")
@@ -56,17 +56,14 @@ func TestDevicesPressingAtTheSameMomentLeaveExactlyOneWinner(t *testing.T) {
 
 		winner := winnerOf(t, client, room, questionNo)
 		winners := 0
-		for i, response := range responses {
-			won := response.AssertOK().AssertProp("questionNo", questionNo).AssertProp("winner", winner).Prop[bool]("won")
-			if won != (winner == fmt.Sprintf("参加者%d", i)) {
-				t.Fatalf("question %d: device %d was told won = %v, but the winner is %q", questionNo, i, won, winner)
-			}
-			if won {
+		for _, response := range responses {
+			response.AssertOK().AssertProp("questionNo", questionNo).AssertProp("winner", winner)
+			if response.Prop[string]("nickname") == winner {
 				winners++
 			}
 		}
 		if winners != 1 {
-			t.Fatalf("question %d: %d devices were told they won, want exactly 1", questionNo, winners)
+			t.Fatalf("question %d: %d devices were shown their own nickname as the winner, want exactly 1", questionNo, winners)
 		}
 
 		advance(t, client, room, questionNo)
@@ -366,7 +363,8 @@ func assertWinner(t *testing.T, client *laraveltest.Client, room models.Room, wa
 	}
 }
 
-// assertScreen checks what a participant's screen is given. winner "" means nobody has won yet.
+// assertScreen checks what a participant's screen is given. winner "" means nobody has won yet. The
+// screen shows a win when the winner is its own nickname, which is unique in the room.
 func assertScreen(t *testing.T, response *webtest.Response, wantQuestionNo int64, winner string, won bool) {
 	t.Helper()
 
@@ -378,5 +376,9 @@ func assertScreen(t *testing.T, response *webtest.Response, wantQuestionNo int64
 	response.AssertOK().AssertInertia("Participant/Lobby").
 		AssertProp("questionNo", wantQuestionNo).
 		AssertProp("winner", wantWinner).
-		AssertProp("won", won)
+		AssertPropMissing("won")
+
+	if got := winner != "" && response.Prop[string]("nickname") == winner; got != won {
+		t.Fatalf("the screen shows won = %v (winner %q on the screen of %q), want %v", got, winner, response.Prop[string]("nickname"), won)
+	}
 }
