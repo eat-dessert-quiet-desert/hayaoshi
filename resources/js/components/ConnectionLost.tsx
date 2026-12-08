@@ -26,7 +26,7 @@ export default function ConnectionLost() {
             <svg
                 viewBox="0 0 24 24"
                 aria-hidden="true"
-                className="size-5 motion-safe:animate-pulse"
+                className="size-5"
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="2.5"

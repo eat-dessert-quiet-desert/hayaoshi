@@ -1,5 +1,5 @@
 import { Form } from '@inertiajs/react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 interface Props {
     action: string;
@@ -11,6 +11,7 @@ interface Props {
 }
 
 export default function EntryForm({ action, name, label, submit, maxLength, digits = false }: Props) {
+    const input = useRef<HTMLInputElement>(null);
     const [value, setValue] = useState('');
     const length = Array.from(value.trim()).length;
     const tooLong = length > maxLength;
@@ -22,7 +23,12 @@ export default function EntryForm({ action, name, label, submit, maxLength, digi
     }
 
     return (
-        <Form action={action} method="post" disableWhileProcessing className="flex w-full max-w-sm flex-col gap-5">
+        <Form
+            action={action}
+            method="post"
+            onError={() => input.current?.focus()}
+            className="flex w-full max-w-sm flex-col gap-5"
+        >
             {({ errors, processing, clearErrors }) => {
                 const error = errors[name];
                 const reason = tooLong ? `${maxLength}文字まで` : error;
@@ -31,10 +37,22 @@ export default function EntryForm({ action, name, label, submit, maxLength, digi
                 return (
                     <>
                         <div className="flex flex-col">
-                            <label htmlFor={name} className="mb-2 text-base font-bold text-slate-200">
+                            <label
+                                htmlFor={name}
+                                className="mb-2 flex items-baseline justify-between gap-2 text-base font-bold text-slate-200"
+                            >
                                 {label}
+                                <span className="sr-only">
+                                    {maxLength}
+                                    {digits ? '桁' : '文字まで'}
+                                </span>
+                                <span aria-hidden="true" className="text-sm font-medium text-slate-300 tabular-nums">
+                                    {length} / {maxLength}
+                                </span>
                             </label>
                             <input
+                                ref={input}
+                                readOnly={processing}
                                 id={name}
                                 name={name}
                                 value={value}
