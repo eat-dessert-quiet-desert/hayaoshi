@@ -13,12 +13,15 @@ runs:
         # version を渡さないと package.json の packageManager の版を入れる。
         - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
+        # キューの木ごとに ref が変わるため、依存のキャッシュは同じ PR の更新で再利用する。
         - name: pnpm のストアの場所
+          if: github.event_name != 'merge_group'
           id: store
           shell: bash
           run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
 
         - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+          if: github.event_name != 'merge_group'
           with:
               path: ${{ steps.store.outputs.path }}
               key: pnpm-store-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
@@ -32,6 +35,7 @@ runs:
         - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
           with:
               go-version-file: go.mod
+              cache: ${{ github.event_name != 'merge_group' }}
 
         - name: Go の依存を入れる
           shell: bash

@@ -29,7 +29,7 @@ updates:
               update-types: [major, minor, patch]
               exclude-patterns: ['go.laravel.com']
 
-    # Dockerfile の土台のイメージ。作れるかは品質ゲートの docker:build が確かめる。
+    # Dockerfile の土台のイメージ。作れるかは品質ゲートの test:browser が実際にビルドして確かめる。
     # golang のメジャー・マイナーは go.mod の go 行に、node のパッチ版は .nvmrc と devEngines.runtime にそろえる。
     - package-ecosystem: docker
       directory: /
