@@ -22,10 +22,10 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
-# devEngines.runtime で入れた Node（.nvmrc と同じメジャー）を先に使う。
+# devEngines.runtime で入れた Node（.nvmrc と同じ版）を先に使う。
 export PATH="$PWD/node_modules/.bin:$PATH"
 . scripts/lib/gate-node.sh
-check_node_major .nvmrc || exit 1
+check_node_version .nvmrc || exit 1
 
 # ゲート全体を重い工程の列に並ばせる。レーンの trap より前に取る（取った後の INT / TERM は stop_lanes が抜けて、
 # 抜けるときにロックが外れる）。

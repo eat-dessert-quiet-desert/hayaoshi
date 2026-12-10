@@ -45,14 +45,18 @@ describe('品質ゲートの入口', () => {
     });
 
     it('Node の版を、最初の工程より前に見る', () => {
-        const check = gate.indexOf('check_node_major .nvmrc');
+        const check = gate.indexOf('check_node_version .nvmrc');
         expect(check).toBeGreaterThan(-1);
         expect(check).toBeLessThan(gate.search(/^\s*step /m));
     });
 
-    it('Docker で画面をビルドする Node のメジャー版が .nvmrc と一致する', () => {
-        const major = readSource('Dockerfile').match(/^FROM node:(\d+)\b.* AS assets$/m)?.[1];
-        expect(major).toBe(readSource('.nvmrc').trim());
+    it('Docker と pnpm が .nvmrc と同じ Node のパッチ版を使う', () => {
+        const version = readSource('.nvmrc').trim();
+        const pkg = JSON.parse(readSource('package.json')) as { devEngines: { runtime: { version: string } } };
+        const dockerVersion = readSource('Dockerfile').match(/^FROM node:([\d.]+)-\S+ AS assets$/m)?.[1];
+        expect(version).toMatch(/^\d+\.\d+\.\d+$/);
+        expect(dockerVersion).toBe(version);
+        expect(pkg.devEngines.runtime.version).toBe(version);
     });
 
     it('手元では、最初の工程より前にマシン全体の列に並ぶ（docs/worktree.md）', () => {

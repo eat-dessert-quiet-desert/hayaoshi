@@ -30,7 +30,7 @@ updates:
               exclude-patterns: ['go.laravel.com']
 
     # Dockerfile の土台のイメージ。作れるかは品質ゲートの docker:build が確かめる。
-    # golang は go.mod の go 行、node は .nvmrc と同じメジャーに保つ（上げるときは一緒に上げる）。
+    # golang のメジャー・マイナーは go.mod の go 行に、node のパッチ版は .nvmrc と devEngines.runtime にそろえる。
     - package-ecosystem: docker
       directory: /
       schedule:

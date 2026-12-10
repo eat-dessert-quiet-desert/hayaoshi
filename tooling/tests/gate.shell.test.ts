@@ -2,7 +2,7 @@
  * 品質ゲートの部品をシェルで起こして確かめる。
  *
  * - レーンの中で前の工程が落ちて最後が通っても、レーンは非0で終わる（step の変数が local でないと消える）
- * - Node のメジャー版が違えば、工程を起こす前に落ちる
+ * - Node の版が違えば、工程を起こす前に落ちる
  */
 import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -51,16 +51,20 @@ describe('Node の版の検査（scripts/lib/gate-node.sh）', () => {
         return dir;
     };
     const check = (version: string) =>
-        bash('. scripts/lib/gate-node.sh; check_node_major .nvmrc', { PATH: `${fakeNode(version)}:/usr/bin:/bin` });
+        bash('. scripts/lib/gate-node.sh; check_node_version .nvmrc', { PATH: `${fakeNode(version)}:/usr/bin:/bin` });
     const want = readFileSync(join(REPO_ROOT, '.nvmrc'), 'utf8').trim();
 
     it('メジャー版が違えば落ちる', () => {
         const r = check('v22.0.0');
         expect(r.status).toBe(1);
-        expect(r.stderr).toContain(`必要: ${want}.x`);
+        expect(r.stderr).toContain(`必要: ${want}`);
     });
 
-    it('メジャー版が同じなら通る', () => {
-        expect(check(`v${want}.9.9`).status).toBe(0);
+    it('同じメジャーでもセキュリティ修正前の版は落ちる', () => {
+        expect(check('v26.14.0').status).toBe(1);
+    });
+
+    it('.nvmrc の版なら通る', () => {
+        expect(check(`v${want}`).status).toBe(0);
     });
 });
