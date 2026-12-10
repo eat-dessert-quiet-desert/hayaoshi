@@ -4,8 +4,8 @@
     "type": "module",
     "scripts": {
         "dev": "concurrently --kill-others --names server,queue,reverb,vite --prefix-colors blue,green,yellow,magenta \"pnpm run dev:server\" \"pnpm run dev:queue\" \"pnpm run dev:reverb\" \"pnpm run dev:vite\"",
-        "dev:server": "go run github.com/air-verse/air@v1.67.4",
-        "dev:queue": "go run github.com/air-verse/air@v1.67.4 -tmp_dir storage/framework/air-queue -build.args_bin queue:work,--sleep=1",
+        "dev:server": "go run github.com/air-verse/air@v1.67.5",
+        "dev:queue": "go run github.com/air-verse/air@v1.67.5 -tmp_dir storage/framework/air-queue -build.args_bin queue:work,--sleep=1",
         "dev:reverb": "go run . reverb:start",
         "dev:vite": "vp dev",
         "build": "bash scripts/with-lock.sh vp build",
