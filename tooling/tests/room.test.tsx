@@ -14,6 +14,7 @@ it('実配信で名簿・勝者・次問を共有し、逆順・欠落・再接�
             return context.newPage();
         };
         const [host, first, second] = await Promise.all([newScreen(), newScreen(), newScreen()]);
+        await Promise.all([host.clock.install(), second.clock.install()]);
         let order: 'normal' | 'hold' | 'reverse' | 'drop' = 'normal';
         let held: string | Buffer | undefined;
         let newestFrame: string | Buffer | undefined;
@@ -107,15 +108,21 @@ it('実配信で名簿・勝者・次問を共有し、逆順・欠落・再接�
         order = 'drop';
         await advance(host, 3);
         await expect.poll(() => delivered).toBe(4);
-        await second.getByRole('button', { name: '押す' }).waitFor({ timeout: 14000 });
+        // 通知を捨てた後、次の定期取得まで時計を進める。HTTP 応答と画面への反映を待つ。
+        await second.clock.fastForward(10_000);
+        await second.getByRole('button', { name: '押す' }).waitFor({ timeout: 4000 });
         expect(await second.locator('input[name="question_no"]').inputValue()).toBe('3');
         // The same committed winner is missed by both idle screens.
         skipHostWinner = true;
         await first.getByRole('button', { name: '押す' }).click();
         await expect.poll(() => missedHostEvents).toBe(1);
         await Promise.all(
-            [host, second].map((page) => page.getByText('光', { exact: true }).waitFor({ timeout: 14000 })),
+            [host, second].map(async (page) => {
+                await page.clock.fastForward(10_000);
+                await page.getByText('光', { exact: true }).waitFor({ timeout: 4000 });
+            }),
         );
+        expect(subscriptions).toBe(1);
         skipHostWinner = false;
         order = 'normal';
         // Interrupt only the receiving socket. A fresh subscription and the current

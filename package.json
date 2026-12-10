@@ -16,7 +16,7 @@
         "check:fix": "vp check --fix",
         "test": "vp test run",
         "test:shell": "VITEST_SHELL=1 vp test run --project shell",
-        "test:go": "bash scripts/with-lock.sh go test ./...",
+        "test:go": "bash scripts/with-lock.sh go test -vet=all ./...",
         "go:vuln": "bash scripts/with-lock.sh go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...",
         "go:vet": "bash scripts/with-lock.sh go vet ./...",
         "go:fmt": "bash scripts/gofmt-check.sh",

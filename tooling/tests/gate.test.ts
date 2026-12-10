@@ -16,10 +16,8 @@ const STEPS = [
     'test:shell',
     'lockfile',
     'go:fmt',
-    'go:vet',
     'test:go',
     'go:vuln',
-    'docker:build',
     'test:browser',
 ];
 
@@ -37,6 +35,11 @@ describe('品質ゲートの入口', () => {
 
     it('gate.sh が決めた工程を全部回す', () => {
         expect([...gate.matchAll(/^\s*step (\S+) /gm)].map((m) => m[1])).toEqual(STEPS);
+    });
+
+    it('Go テストは全項目の vet も回す', () => {
+        const pkg = JSON.parse(readSource('package.json')) as { scripts: Record<string, string> };
+        expect(pkg.scripts['test:go']).toContain('go test -vet=all ./...');
     });
 
     it('gate.sh は工程を回す部品を読み、自前の step を持たない', () => {

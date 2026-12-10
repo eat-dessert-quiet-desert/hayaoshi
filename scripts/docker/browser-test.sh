@@ -15,6 +15,8 @@ services:
     migrate: *build
     app:
         <<: *build
+        healthcheck:
+            start_interval: 1s
         ports: !override
             - "127.0.0.1:${SERVER_PORT}:8000"
     queue: *build

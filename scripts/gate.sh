@@ -12,8 +12,8 @@
 #
 #   A: types:check → check → build   … tsc・Vite Plus の lint と fmt（型情報つき）・Vite のビルド
 #   B: test → test:shell              … node の層と、フック・このスクリプトをシェルごと起こす層
-#   C: lockfile → go:fmt → go:vet → test:go → go:vuln … Go の層。lockfile は誰とも競合しないので先頭に置く
-#   D: docker:build → test:browser     … イメージと実配信のブラウザテスト
+#   C: lockfile → go:fmt → test:go → go:vuln … Go の層。lockfile は誰とも競合しないので先頭に置く
+#   D: test:browser                    … 製品イメージをビルドして実配信のブラウザテスト
 #
 # ## 落ちたときの出し方
 #
@@ -99,7 +99,6 @@ lanes="$lanes $!"
   # package.json と pnpm-lock.yaml が食い違っていないか（node_modules には触らない）。
   step lockfile pnpm install --lockfile-only --frozen-lockfile --ignore-scripts || rc=1
   step go:fmt pnpm run go:fmt || rc=1
-  step go:vet pnpm run go:vet || rc=1
   step test:go pnpm run test:go || rc=1
   step go:vuln pnpm run go:vuln || rc=1
   exit $rc
@@ -108,10 +107,7 @@ lanes="$lanes $!"
 
 (
   guard_lane
-  rc=0
-  step docker:build pnpm run docker:build || rc=1
-  step test:browser pnpm run test:browser || rc=1
-  exit $rc
+  step test:browser pnpm run test:browser
 ) </dev/null &
 lanes="$lanes $!"
 set +m

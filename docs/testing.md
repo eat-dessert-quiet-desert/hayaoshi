@@ -47,7 +47,7 @@
 - **チャンネルの認可**は `POST /broadcasting/auth` を通る／通らないで固定する: その部屋の参加者と司会者は通り、入っていない端末・参加用リンクを開いただけの端末・別の部屋の参加者と司会者・存在しない部屋は 403。
 - **配信に失敗しても押下が勝つこと**は、誰も待ち受けていないポートへ送らせて固定する。
 - **届く順が前後した配信を捨てること**は、画面の関数（`resources/js/question.test.ts`）で固定する。
-- `pnpm test:browser` は一時ディレクトリで空の Compose 環境を起動し、司会者と参加者2人の独立したブラウザで配信を確認する。通知の逆順・欠落は受信側だけで再現する。実行には Docker Compose、Python 3、Google Chrome が要る。
+- `pnpm test:browser` は一時ディレクトリで空の Compose 環境を起動し、司会者と参加者2人の独立したブラウザで配信を確認する。通知の逆順・欠落は受信側だけで再現する。欠落時は Playwright で次の定期取得までブラウザの時計を進め、実際の通信で画面が復帰することを確かめる。実行には Docker Compose、Python 3、Google Chrome が要る。
 
 ## 型と lint で落とす書き方
 
@@ -63,12 +63,12 @@
 | ------ | ------------------------------------ | --------------------------------------------------- |
 | A      | types:check → check → build          | 画面（TypeScript）。check は型情報つきの lint と fmt |
 | B      | test → test:shell                    | 道具のテストの層                                    |
-| C      | lockfile → go:fmt → go:vet → test:go → go:vuln | アプリ（Go）。lockfile は誰とも競合しない           |
-| D      | docker:build → test:browser | イメージをビルドし、使い捨ての環境でブラウザまで通す |
+| C      | lockfile → go:fmt → test:go → go:vuln | アプリ（Go）。test:go で vet の全項目も検査する           |
+| D      | test:browser | 製品イメージを一度ビルドし、使い捨ての環境で実配信を確かめる |
 
 - 最初に Node のバージョンを `.nvmrc` と比べ、違えば工程を起こす前に落ちる。Go の版は `go.mod` の `go` 行で、足りなければ `GOTOOLCHAIN=auto` が取ってくる。
 - `go:vuln` は固定版の govulncheck で到達可能な既知の脆弱性を検査する。検出時は該当の Go アドバイザリと呼び出し元が出る。データベースに接続できない場合も工程が失敗し、接続エラーがログに出る。
-- `docker:build` は Docker のデーモンが要る。手元で起きていなければ Docker レーンが失敗する（CI のランナーには入っている）。イメージに名前を付けないので、残るのはビルドのキャッシュだけ。
+- `pnpm test:go` は `go test -vet=all ./...` でテストと静的解析をまとめて回す。静的解析だけなら `pnpm go:vet`、製品イメージのビルドだけなら `pnpm docker:build` で個別に確認できる。
 - 手元ではゲート全体を、ほかの worktree の重い工程と同じ列に並ばせる（理由は `worktree.md`）。
 - 先に落ちた工程で打ち切らず、落ちた工程のログだけをまとめて出す。
 - テストのワーカーは手元 4 本・CI は絞らない。
